@@ -1,7 +1,8 @@
-name: Release DrivePad Multi-Platform Builds
+name: Build & Release DrivePad (APK, DMG, EXE)
 
 on:
   push:
+    branches: [ main ]
     tags:
       - 'v*'
   workflow_dispatch:
@@ -10,40 +11,97 @@ permissions:
   contents: write
 
 jobs:
+  version:
+    name: Compute Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.calc.outputs.app_version }}
+      release_tag: ${{ steps.calc.outputs.release_tag }}
+      build_number: ${{ steps.calc.outputs.build_number }}
+      win_file_version: ${{ steps.calc.outputs.win_file_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: calc
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          else
+            BASE="$(tr -d '[:space:]' < VERSION)"
+            APP_VERSION="${BASE}.${{ github.run_number }}"
+            RELEASE_TAG="v${APP_VERSION}"
+          fi
+          CORE_VER="${APP_VERSION%%-*}"
+          IFS='.' read -r V1 V2 V3 V4 <<< "${CORE_VER}"
+          WIN_FILE_VERSION="${V1:-1}.${V2:-0}.${V3:-0}.${V4:-0}"
+
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "win_file_version=${WIN_FILE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Computed release version: ${RELEASE_TAG} (Win file version: ${WIN_FILE_VERSION})"
+
   build-windows:
+    name: Build & Test Windows (.exe)
+    needs: version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Test & Publish Windows
+      - name: Test & Publish Windows Single-File EXE
         working-directory: windows
+        shell: pwsh
         run: |
+          $appVer = "${{ needs.version.outputs.app_version }}"
+          $winVer = "${{ needs.version.outputs.win_file_version }}"
           dotnet test DrivePadWin.sln -c Release
-          dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
-          Compress-Archive -Path dist/DrivePadCompanion.exe, Scripts/install_vigembus.ps1 -DestinationPath DrivePadCompanion-Windows-x64.zip
+          dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:Version="$appVer" `
+            -p:FileVersion="$winVer" `
+            -p:AssemblyVersion="$winVer" `
+            -o dist
+
+          Copy-Item "dist/DrivePadCompanion.exe" "dist/DrivePadCompanion-v$appVer-win-x64.exe"
+          Compress-Archive -Path "dist/DrivePadCompanion.exe", "Scripts/install_vigembus.ps1" -DestinationPath "dist/DrivePadCompanion-v$appVer-win-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
-          path: windows/DrivePadCompanion-Windows-x64.zip
+          path: |
+            windows/dist/DrivePadCompanion-v*-win-x64.exe
+            windows/dist/DrivePadCompanion-v*-win-x64.zip
 
   build-macos:
+    name: Build & Test macOS (.dmg)
+    needs: version
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Test & Package macOS DMG
         working-directory: macos
+        env:
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
         run: |
           swift test
           ./Scripts/build_app.sh
-          hdiutil create -volname "DrivePad Companion" -srcfolder "dist/DrivePad Companion.app" -ov -format UDZO "dist/DrivePadCompanion-macOS.dmg"
+          hdiutil create -volname "DrivePad Companion" -srcfolder "dist/DrivePad Companion.app" -ov -format UDZO "dist/DrivePadCompanion-v${APP_VERSION}-macOS.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
-          path: macos/dist/DrivePadCompanion-macOS.dmg
+          path: macos/dist/DrivePadCompanion-v*-macOS.dmg
 
   build-android:
+    name: Build & Test Android (.apk)
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,28 +110,37 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Test & Build APK
+      - name: Test & Build Versioned APK
         working-directory: android
         run: |
-          ./gradlew testDebugUnitTest assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../DrivePad-Android.apk
+          APP_VERSION="${{ needs.version.outputs.app_version }}"
+          BUILD_NUMBER="${{ needs.version.outputs.build_number }}"
+          ./gradlew testDebugUnitTest assembleDebug -PversionName="${APP_VERSION}" -PversionCode="${BUILD_NUMBER}"
+          cp app/build/outputs/apk/debug/app-debug.apk "../DrivePad-v${APP_VERSION}-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
-          path: DrivePad-Android.apk
+          path: DrivePad-v*-android.apk
 
   publish-release:
-    needs: [build-windows, build-macos, build-android]
+    name: Publish GitHub Release
+    needs: [version, build-windows, build-macos, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Create GitHub Release
+      - name: Create Versioned GitHub Release
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          tag_name: ${{ needs.version.outputs.release_tag }}
+          name: DrivePad ${{ needs.version.outputs.release_tag }}
+          make_latest: "true"
           generate_release_notes: true
           files: |
-            artifacts/release-windows/DrivePadCompanion-Windows-x64.zip
-            artifacts/release-macos/DrivePadCompanion-macOS.dmg
-            artifacts/release-android/DrivePad-Android.apk
+            artifacts/release-windows/DrivePadCompanion-v*-win-x64.exe
+            artifacts/release-windows/DrivePadCompanion-v*-win-x64.zip
+            artifacts/release-macos/DrivePadCompanion-v*-macOS.dmg
+            artifacts/release-android/DrivePad-v*-android.apk

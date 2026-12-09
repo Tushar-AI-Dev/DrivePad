@@ -2,6 +2,18 @@
 
 DrivePad turns any Android phone or tablet into a low-latency, fully customizable Wi-Fi game controller with native Desktop Companion apps for **Windows 10/11** and **macOS 15+**—featuring a flagship **Euro Truck Simulator 2 (ETS2)** cockpit layout and modular virtual-controller driver backends.
 
+## Downloads (Auto-Updated on Every Release)
+
+Download the latest pre-built binaries directly from [**GitHub Releases (Latest)**](https://github.com/Tushar-AI-Dev/DrivePad/releases/latest):
+
+| Platform | Download | Notes |
+| --- | --- | --- |
+| **Windows (x64)** | `DrivePadCompanion-v*-win-x64.exe` (or `.zip` with ViGEmBus installer) | Self-contained Windows 10/11 app (no .NET runtime required) |
+| **macOS (15+)** | `DrivePadCompanion-v*-macOS.dmg` | Universal `.app` bundle inside DMG |
+| **Android (8.0+)** | `DrivePad-v*-android.apk` | Ready-to-install APK |
+
+Every push to `main` automatically runs tests across all three platforms and publishes a new versioned GitHub Release (`v1.0.<build>`), or bump [`VERSION`](VERSION) / push a `v*` tag.
+
 ---
 
 ## 1. Architecture Overview
