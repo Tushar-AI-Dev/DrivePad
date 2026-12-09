@@ -11,7 +11,13 @@
     <Version>1.0.0</Version>
     <Product>DrivePad Companion for Windows</Product>
     <Description>Universal Android Game Controller &amp; Windows Companion</Description>
+    <ApplicationIcon>Assets\DrivePad.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\DrivePad.ico" />
+    <Resource Include="Assets\DrivePadLogo.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DrivePad.Core\DrivePad.Core.csproj" />

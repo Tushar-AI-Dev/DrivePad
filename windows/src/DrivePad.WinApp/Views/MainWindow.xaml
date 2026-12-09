@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:DrivePad.WinApp.Views"
         Title="DrivePad Companion for Windows"
+        Icon="pack://application:,,,/Assets/DrivePad.ico"
         Width="1160" Height="760"
         MinWidth="1000" MinHeight="660"
         Background="{StaticResource BgPrimaryBrush}"
@@ -22,7 +23,7 @@
             <DockPanel LastChildFill="True">
                 <!-- Brand Header -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,18,16,16">
-                    <Ellipse Width="28" Height="28" Stroke="{StaticResource AccentCyanBrush}" StrokeThickness="3" VerticalAlignment="Center" />
+                    <Image Source="pack://application:,,,/Assets/DrivePadLogo.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="DRIVEPAD"
                                    FontSize="15" FontWeight="Heavy"

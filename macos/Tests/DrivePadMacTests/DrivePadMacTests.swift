@@ -121,4 +121,22 @@ final class DrivePadMacTests: XCTestCase {
         let vectors = try XCTUnwrap(json?["vectors"] as? [[String: Any]])
         XCTAssertEqual(vectors.count, 2)
     }
+
+    func testETS2PluginRelayBackendLifecycleAndForwarding() async {
+        let backend = ETS2PluginRelayBackend()
+        XCTAssertEqual(backend.getStatus(), .disconnected)
+        await backend.connect()
+        XCTAssertTrue(backend.getStatus().isReady)
+
+        let state = ControllerState(
+            buttons: DrivePadButton.indicatorLeft.bitMask,
+            steering: -0.35,
+            accelerator: 0.75,
+            brake: 0.0,
+            isNeutralized: false
+        )
+        backend.updateState(state, mapping: .ets2Default)
+        await backend.disconnect()
+        XCTAssertEqual(backend.getStatus(), .disconnected)
+    }
 }

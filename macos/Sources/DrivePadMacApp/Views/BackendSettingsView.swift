@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import DrivePadCore
 
 struct BackendSettingsView: View {
@@ -79,6 +80,30 @@ struct BackendSettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(DrivePadTheme.accentAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                             }
+
+                            if backend.id == "ets2_plugin_relay" {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("ETS2 Setup: Place `drivepad_ets2.dll` inside your ETS2 game folder at `bin/win_x64/plugins/drivepad_ets2.dll`, launch ETS2, accept the SDK popup, and bind `DrivePad Virtual Wheel` in Options -> Controls -> Input Wizard.")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(DrivePadTheme.textSecondary)
+
+                                    HStack(spacing: 10) {
+                                        Button("Install DLL into ETS2 Folder...") {
+                                            installPluginIntoETS2Folder()
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(DrivePadTheme.accentCyan)
+
+                                        Button("Reveal drivepad_ets2.dll") {
+                                            revealPluginInFinder()
+                                        }
+                                        .buttonStyle(.bordered)
+                                    }
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(DrivePadTheme.accentCyan.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                            }
                         }
                     }
                 }
@@ -102,6 +127,57 @@ struct BackendSettingsView: View {
         case .unavailable: return DrivePadTheme.accentAmber
         case .error: return DrivePadTheme.accentRed
         default: return DrivePadTheme.textMuted
+        }
+    }
+
+    private func locateBundledPluginDLL() -> URL? {
+        if let bundled = Bundle.main.url(forResource: "drivepad_ets2", withExtension: "dll") {
+            return bundled
+        }
+        let repoRelative = URL(fileURLWithPath: "/Users/tusharchannawat/WORK AREA/controller/ets2-plugin/dist/drivepad_ets2.dll")
+        if FileManager.default.fileExists(atPath: repoRelative.path) {
+            return repoRelative
+        }
+        return nil
+    }
+
+    private func revealPluginInFinder() {
+        guard let url = locateBundledPluginDLL() else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    private func installPluginIntoETS2Folder() {
+        guard let sourceUrl = locateBundledPluginDLL() else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Select Euro Truck Simulator 2 Folder (or bin/win_x64)"
+        panel.message = "Choose your ETS2 installation folder. DrivePad will copy drivepad_ets2.dll into bin/win_x64/plugins/."
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let selected = panel.url else { return }
+
+        let targetPluginsDir: URL
+        if selected.lastPathComponent == "plugins" {
+            targetPluginsDir = selected
+        } else if selected.lastPathComponent == "win_x64" {
+            targetPluginsDir = selected.appendingPathComponent("plugins", isDirectory: true)
+        } else if FileManager.default.fileExists(atPath: selected.appendingPathComponent("bin/win_x64").path) {
+            targetPluginsDir = selected.appendingPathComponent("bin/win_x64/plugins", isDirectory: true)
+        } else {
+            targetPluginsDir = selected.appendingPathComponent("bin/win_x64/plugins", isDirectory: true)
+        }
+
+        do {
+            try FileManager.default.createDirectory(at: targetPluginsDir, withIntermediateDirectories: true)
+            let destUrl = targetPluginsDir.appendingPathComponent("drivepad_ets2.dll")
+            if FileManager.default.fileExists(atPath: destUrl.path) {
+                try FileManager.default.removeItem(at: destUrl)
+            }
+            try FileManager.default.copyItem(at: sourceUrl, to: destUrl)
+            NSWorkspace.shared.activateFileViewerSelecting([destUrl])
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
         }
     }
 }

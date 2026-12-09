@@ -48,6 +48,7 @@ public final class CompanionCoordinator: ObservableObject {
         ]
         self.availableBackends = [
             CoreHIDVirtualGamepadBackend(),
+            ETS2PluginRelayBackend(),
             CGEventBridgeBackend(),
             MonitorOnlyBackend()
         ]

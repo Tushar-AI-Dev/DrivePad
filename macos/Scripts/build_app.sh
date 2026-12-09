@@ -18,6 +18,10 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/DrivePadMacApp"
 chmod +x "$APP_BUNDLE/Contents/MacOS/DrivePadMacApp"
 
+if [ -f "$MACOS_DIR/Resources/AppIcon.icns" ]; then
+    cp "$MACOS_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+
 cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -27,6 +31,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << EOF
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>DrivePadMacApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.drivepad.companion</string>
     <key>CFBundleInfoDictionaryVersion</key>

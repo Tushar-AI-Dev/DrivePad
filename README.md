@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/drivepad-logo.png" alt="DrivePad Logo" width="128" />
+</p>
+
 # DRIVEPAD — Universal Android Game Controller for Windows & macOS
 
 DrivePad turns any Android phone or tablet into a low-latency, fully customizable Wi-Fi game controller with native Desktop Companion apps for **Windows 10/11** and **macOS 15+**—featuring a flagship **Euro Truck Simulator 2 (ETS2)** cockpit layout and modular virtual-controller driver backends.
