@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>DrivePadCompanion</AssemblyName>
+    <RootNamespace>DrivePad.WinApp</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>DrivePad Companion for Windows</Product>
+    <Description>Universal Android Game Controller &amp; Windows Companion</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DrivePad.Core\DrivePad.Core.csproj" />
+    <ProjectReference Include="..\DrivePad.Protocol\DrivePad.Protocol.csproj" />
+  </ItemGroup>
+</Project>

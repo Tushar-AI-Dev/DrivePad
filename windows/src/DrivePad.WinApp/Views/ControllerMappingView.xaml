@@ -1,0 +1,118 @@
+<UserControl x:Class="DrivePad.WinApp.Views.ControllerMappingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <DockPanel LastChildFill="False" Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Controller Mapping" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="Configure how DrivePad axes &amp; buttons map to ViGEm Xbox 360 or Win32 SendInput keys"
+                               FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <ComboBox DockPanel.Dock="Right"
+                          Width="240"
+                          Height="32"
+                          ItemsSource="{Binding Coordinator.MappingProfiles}"
+                          DisplayMemberPath="Name"
+                          SelectedValuePath="Id"
+                          SelectedValue="{Binding SelectedMappingProfileId}"
+                          VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- Axis Mapping -->
+            <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Axis Mapping" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding ActiveMappingDescription}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                    <ItemsControl ItemsSource="{Binding AxisRules}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="150" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding SourceName}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="-&gt;" FontFamily="Consolas" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="2" ItemsSource="{Binding AllTargets}" SelectedItem="{Binding TargetHidAxis}" Height="26" />
+                                    <CheckBox Grid.Column="3" Content="Invert" IsChecked="{Binding Inverted}" Style="{StaticResource DarkCheckBoxStyle}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                                    <TextBlock Grid.Column="4" Text="{Binding SensitivityText}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <Slider Grid.Column="5" Minimum="0.2" Maximum="2.5" Value="{Binding Sensitivity}" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Bridge & Keyboard Options -->
+            <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Steering, Camera &amp; Extra Cockpit Keys" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="Applies to Win32 Keyboard &amp; Mouse Bridge (and extra ETS2 buttons on ViGEm)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Forward ETS2 cockpit buttons (bits 11-31) as keyboard keys even when using ViGEm Xbox 360"
+                              IsChecked="{Binding ForwardExtraButtonsAsKeyboard}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
+                        <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                                  Content="Use Smooth Mouse X-Delta for Steering (ETS2 Mouse Steering)"
+                                  IsChecked="{Binding MouseSteeringEnabled}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding MouseSteeringCalibrationVisibility}" Margin="16,0,0,0">
+                            <TextBlock Text="{Binding MouseHalfLockLabel}" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Slider Minimum="60" Maximum="500" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding MouseHalfLockPixels}" Width="160" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-align Center" Command="{Binding RecenterMouseCommand}" Margin="10,0,0,0" Padding="10,4" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Visibility="{Binding MouseSteeringCalibrationVisibility}"
+                               Text="Calibration: Start at 160-200 px. Uncheck 'Steering autocenter' &amp; set 'Steering non-linearity' = 0 in ETS2 when using Mouse Steering."
+                               FontSize="11" Foreground="{StaticResource AccentAmberBrush}" TextWrapping="Wrap" Margin="0,2,0,6" />
+
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Proportional PWM A/D Key Steering (when Mouse Steering is off)"
+                              IsChecked="{Binding AnalogPwmSteering}" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Map Right Stick to Mouse Look"
+                              IsChecked="{Binding RightStickMouseLookEnabled}" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Map LT / RT Triggers to Right / Left Mouse Clicks"
+                              IsChecked="{Binding TriggersAsMouseClicks}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Button Bindings -->
+            <Border Style="{StaticResource CockpitCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Button Bindings" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="Virtual HID button indices (1-32) and Windows keyboard bindings" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                    <ItemsControl ItemsSource="{Binding ButtonRules}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource BgElevatedBrush}" CornerRadius="8" Padding="10,6" Margin="4">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding SourceName}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <ComboBox Width="76" ItemsSource="{Binding AllHidIndices}" SelectedItem="{Binding HidButtonIndex}" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding KeyLabel}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Width="115" TextAlignment="Right" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

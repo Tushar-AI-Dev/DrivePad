@@ -1,0 +1,159 @@
+<UserControl x:Class="DrivePad.WinApp.Views.DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <DockPanel LastChildFill="False" Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Diagnostics &amp; ETS2 Verification" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="Verify network telemetry, Windows XInput/WinMM visibility, and ETS2 input reception"
+                               FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Refresh OS Controllers" Command="{Binding RefreshControllersCommand}" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}" Content="Send Test Input Pulse" Command="{Binding SendTestPulseCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Metric Boxes -->
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="Packet Rate" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding DiagPacketRateText}" FontFamily="Consolas" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="6,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="Est. Latency" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding DiagLatencyText}" FontFamily="Consolas" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="6,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="Packet Loss" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding DiagLossText}" FontFamily="Consolas" FontSize="20" FontWeight="Bold" Foreground="{Binding DiagLossBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="6,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Jitter" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding DiagJitterText}" FontFamily="Consolas" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Counters + OS Controllers -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CockpitCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Packet &amp; Sequence Counters" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Live UDP pipeline integrity" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                        <TextBlock Text="{Binding DiagPacketsReceivedLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagPacketsLostLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagOutOfOrderLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagCrcErrorsLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagInvalidFramesLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagStaleTimeoutsLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding DiagLastSeqLine}" FontFamily="Consolas" FontSize="12" Margin="0,0,0,10" />
+                        <Separator Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="Last Packet Hex (first 24B):" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding DiagLastPacketHex}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CockpitCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Windows Detected Controllers" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Live query of XInput &amp; WinMM Joystick API" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+
+                        <StackPanel Visibility="{Binding HasNoSystemControllers}">
+                            <TextBlock Text="No virtual or physical game controllers currently reported by Windows."
+                                       FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="Install ViGEmBus and select ViGEm Virtual Xbox 360 Gamepad to expose a native XInput controller, or use Win32 Keyboard &amp; Mouse Bridge immediately without extra drivers."
+                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding Coordinator.SystemControllers}" Visibility="{Binding HasSystemControllers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource ElevatedPillStyle}" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center">
+                                                <Run Text="{Binding VendorId, StringFormat='0x{0:X4}'}" />
+                                                <Run Text=":" />
+                                                <Run Text="{Binding ProductId, StringFormat='0x{0:X4}'}" />
+                                            </TextBlock>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                                                <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}">
+                                                    <Run Text="{Binding Source}" />
+                                                    <Run Text=" • " />
+                                                    <Run Text="{Binding Transport}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 5-Step Verification Checklist -->
+            <Border Style="{StaticResource CockpitCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="5-Step Windows &amp; ETS2 Diagnostic Checklist" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="Independent verification stages" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ChecklistStep1Icon}" FontSize="16" FontWeight="Bold" Foreground="{Binding ChecklistStep1Color}" Width="26" />
+                        <StackPanel>
+                            <TextBlock Text="Step 1: Verify Android-to-Windows Wi-Fi pairing &amp; control channel" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ChecklistStep1Detail}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ChecklistStep2Icon}" FontSize="16" FontWeight="Bold" Foreground="{Binding ChecklistStep2Color}" Width="26" />
+                        <StackPanel>
+                            <TextBlock Text="Step 2: Verify Windows receives real-time analog steering &amp; pedal UDP packets" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ChecklistStep2Detail}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ChecklistStep3Icon}" FontSize="16" FontWeight="Bold" Foreground="{Binding ChecklistStep3Color}" Width="26" />
+                        <StackPanel>
+                            <TextBlock Text="Step 3: Verify output backend exposes a virtual Xbox 360 controller to Windows" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ChecklistStep3Detail}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="?" FontSize="16" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Width="26" />
+                        <StackPanel>
+                            <TextBlock Text="Step 4: Verify Windows 'Set up USB game controllers' (joy.cpl) or Steam detects Xbox 360 Controller" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="Press Win+R, run 'joy.cpl', and confirm 'Controller (XBOX 360 For Windows)' responds to steering &amp; pedals." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="?" FontSize="16" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Width="26" />
+                        <StackPanel>
+                            <TextBlock Text="Step 5: Verify ETS2 / Racing Sim receives analog steering &amp; pedal axes" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="Inside ETS2 -&gt; Options -&gt; Controls, select XInput / Xbox 360 Controller (or Keyboard + Mouse Steering) and verify smooth travel." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

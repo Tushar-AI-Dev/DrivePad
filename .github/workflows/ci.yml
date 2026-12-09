@@ -1,0 +1,91 @@
+name: DrivePad Cross-Platform CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows Companion (.NET 8 WPF)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Test
+        working-directory: windows
+        run: dotnet test DrivePadWin.sln -c Release
+
+      - name: Publish Single-File Windows Companion
+        working-directory: windows
+        run: |
+          dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o dist
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrivePad-Companion-Windows-x64
+          path: windows/dist/DrivePadCompanion.exe
+
+  macos:
+    name: macOS Companion (Swift 6)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Swift Tests
+        working-directory: macos
+        run: swift test
+
+      - name: Build macOS .app Bundle
+        working-directory: macos
+        run: ./Scripts/build_app.sh
+
+      - name: Archive macOS .app
+        working-directory: macos/dist
+        run: zip -r DrivePad-Companion-macOS.zip "DrivePad Companion.app"
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrivePad-Companion-macOS
+          path: macos/dist/DrivePad-Companion-macOS.zip
+
+  android:
+    name: Android App (Kotlin / Compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Unit Tests & Build Debug APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrivePad-Android-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

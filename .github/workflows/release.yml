@@ -1,0 +1,79 @@
+name: Release DrivePad Multi-Platform Builds
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test & Publish Windows
+        working-directory: windows
+        run: |
+          dotnet test DrivePadWin.sln -c Release
+          dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+          Compress-Archive -Path dist/DrivePadCompanion.exe, Scripts/install_vigembus.ps1 -DestinationPath DrivePadCompanion-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: windows/DrivePadCompanion-Windows-x64.zip
+
+  build-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test & Package macOS DMG
+        working-directory: macos
+        run: |
+          swift test
+          ./Scripts/build_app.sh
+          hdiutil create -volname "DrivePad Companion" -srcfolder "dist/DrivePad Companion.app" -ov -format UDZO "dist/DrivePadCompanion-macOS.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: macos/dist/DrivePadCompanion-macOS.dmg
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test & Build APK
+        working-directory: android
+        run: |
+          ./gradlew testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../DrivePad-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: DrivePad-Android.apk
+
+  publish-release:
+    needs: [build-windows, build-macos, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/release-windows/DrivePadCompanion-Windows-x64.zip
+            artifacts/release-macos/DrivePadCompanion-macOS.dmg
+            artifacts/release-android/DrivePad-Android.apk

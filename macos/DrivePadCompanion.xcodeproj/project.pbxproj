@@ -1,0 +1,250 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000110000000000000001 /* DrivePadTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000110000000000000001 /* DrivePadTheme.swift */; };
+		A10000120000000000000001 /* DrivePadMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000120000000000000001 /* DrivePadMacApp.swift */; };
+		A10000130000000000000001 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000130000000000000001 /* DashboardView.swift */; };
+		A10000140000000000000001 /* ConnectedDevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000140000000000000001 /* ConnectedDevicesView.swift */; };
+		A10000150000000000000001 /* InputMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000150000000000000001 /* InputMonitorView.swift */; };
+		A10000160000000000000001 /* ControllerMappingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000160000000000000001 /* ControllerMappingView.swift */; };
+		A10000170000000000000001 /* BackendSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000170000000000000001 /* BackendSettingsView.swift */; };
+		A10000180000000000000001 /* NetworkSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000180000000000000001 /* NetworkSettingsView.swift */; };
+		A10000190000000000000001 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000190000000000000001 /* DiagnosticsView.swift */; };
+		A20000010000000000000001 /* DrivePadProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = R10000010000000000000001 /* DrivePadProtocol */; };
+		A20000020000000000000001 /* DrivePadCore in Frameworks */ = {isa = PBXBuildFile; productRef = R10000020000000000000001 /* DrivePadCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000110000000000000001 /* DrivePadTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Theme/DrivePadTheme.swift; sourceTree = "<group>"; };
+		B10000120000000000000001 /* DrivePadMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/DrivePadMacApp.swift; sourceTree = "<group>"; };
+		B10000130000000000000001 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/DashboardView.swift; sourceTree = "<group>"; };
+		B10000140000000000000001 /* ConnectedDevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/ConnectedDevicesView.swift; sourceTree = "<group>"; };
+		B10000150000000000000001 /* InputMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/InputMonitorView.swift; sourceTree = "<group>"; };
+		B10000160000000000000001 /* ControllerMappingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/ControllerMappingView.swift; sourceTree = "<group>"; };
+		B10000170000000000000001 /* BackendSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/BackendSettingsView.swift; sourceTree = "<group>"; };
+		B10000180000000000000001 /* NetworkSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/NetworkSettingsView.swift; sourceTree = "<group>"; };
+		B10000190000000000000001 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/DrivePadMacApp/Views/DiagnosticsView.swift; sourceTree = "<group>"; };
+		B10000200000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
+		B10000210000000000000001 /* DrivePad.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Resources/DrivePad.entitlements; sourceTree = "<group>"; };
+		C10000010000000000000001 /* DrivePad Companion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DrivePad Companion.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D10000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000010000000000000001 /* DrivePadProtocol in Frameworks */,
+				A20000020000000000000001 /* DrivePadCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E10000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				B10000110000000000000001 /* DrivePadTheme.swift */,
+				B10000120000000000000001 /* DrivePadMacApp.swift */,
+				B10000130000000000000001 /* DashboardView.swift */,
+				B10000140000000000000001 /* ConnectedDevicesView.swift */,
+				B10000150000000000000001 /* InputMonitorView.swift */,
+				B10000160000000000000001 /* ControllerMappingView.swift */,
+				B10000170000000000000001 /* BackendSettingsView.swift */,
+				B10000180000000000000001 /* NetworkSettingsView.swift */,
+				B10000190000000000000001 /* DiagnosticsView.swift */,
+				B10000200000000000000001 /* Info.plist */,
+				B10000210000000000000001 /* DrivePad.entitlements */,
+				E10000020000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E10000020000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C10000010000000000000001 /* DrivePad Companion.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F10000010000000000000001 /* DrivePadCompanion */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = G10000020000000000000001 /* Build configuration list for PBXNativeTarget "DrivePadCompanion" */;
+			buildPhases = (
+				H10000010000000000000001 /* Sources */,
+				D10000010000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DrivePadCompanion;
+			packageProductDependencies = (
+				R10000010000000000000001 /* DrivePadProtocol */,
+				R10000020000000000000001 /* DrivePadCore */,
+			);
+			productName = "DrivePad Companion";
+			productReference = C10000010000000000000001 /* DrivePad Companion.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		P10000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = G10000010000000000000001 /* Build configuration list for PBXProject "DrivePadCompanion" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = E10000010000000000000001;
+			packageReferences = (
+				L10000010000000000000001 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = E10000020000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F10000010000000000000001 /* DrivePadCompanion */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		H10000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000110000000000000001 /* DrivePadTheme.swift in Sources */,
+				A10000120000000000000001 /* DrivePadMacApp.swift in Sources */,
+				A10000130000000000000001 /* DashboardView.swift in Sources */,
+				A10000140000000000000001 /* ConnectedDevicesView.swift in Sources */,
+				A10000150000000000000001 /* InputMonitorView.swift in Sources */,
+				A10000160000000000000001 /* ControllerMappingView.swift in Sources */,
+				A10000170000000000000001 /* BackendSettingsView.swift in Sources */,
+				A10000180000000000000001 /* NetworkSettingsView.swift in Sources */,
+				A10000190000000000000001 /* DiagnosticsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		K10000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		K10000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		K10000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DrivePad.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drivepad.companion;
+				PRODUCT_NAME = "DrivePad Companion";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+			};
+			name = Debug;
+		};
+		K10000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DrivePad.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drivepad.companion;
+				PRODUCT_NAME = "DrivePad Companion";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		G10000010000000000000001 /* Build configuration list for PBXProject "DrivePadCompanion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				K10000010000000000000001 /* Debug */,
+				K10000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		G10000020000000000000001 /* Build configuration list for PBXNativeTarget "DrivePadCompanion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				K10000030000000000000001 /* Debug */,
+				K10000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		L10000010000000000000001 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		R10000010000000000000001 /* DrivePadProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = L10000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = DrivePadProtocol;
+		};
+		R10000020000000000000001 /* DrivePadCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = L10000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = DrivePadCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = P10000010000000000000001 /* Project object */;
+}

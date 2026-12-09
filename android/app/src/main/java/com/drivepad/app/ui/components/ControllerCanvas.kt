@@ -1,0 +1,757 @@
+package com.drivepad.app.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.drivepad.app.domain.model.ControlElement
+import com.drivepad.app.domain.model.ControlType
+import com.drivepad.app.domain.model.ControllerLayout
+import com.drivepad.app.domain.model.SteeringMode
+import com.drivepad.app.input.AnalogStickEngine
+import com.drivepad.app.input.GyroscopeSteeringSensor
+import com.drivepad.app.input.HapticFeedbackController
+import com.drivepad.app.input.LiveControllerStateAccumulator
+import com.drivepad.app.input.PedalEngine
+import com.drivepad.app.input.SteeringWheelEngine
+import com.drivepad.app.protocol.DrivePadAxis
+import com.drivepad.app.ui.theme.DrivePadColors
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Renders any [ControllerLayout] responsively using normalized coordinates with fully isolated
+ * multi-touch pointer tracking per control.
+ */
+@Composable
+fun InteractiveControllerCanvas(
+    layout: ControllerLayout,
+    accumulator: LiveControllerStateAccumulator,
+    gyroSensor: GyroscopeSteeringSensor,
+    haptics: HapticFeedbackController,
+    hapticsEnabled: Boolean,
+    isPreviewOnly: Boolean = false,
+    onFlagsChanged: (steeringActive: Boolean, gyroActive: Boolean) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF141A26), DrivePadColors.BgPrimary),
+                    radius = 1600f
+                )
+            )
+    ) {
+        val canvasWidthPx = with(density) { maxWidth.toPx() }
+        val canvasHeightPx = with(density) { maxHeight.toPx() }
+
+        layout.controls.forEach { control ->
+            val wPx = (control.width * canvasWidthPx).coerceAtLeast(48f)
+            val hPx = (control.height * canvasHeightPx).coerceAtLeast(44f)
+            val leftPx = (control.x * canvasWidthPx - wPx / 2f).roundToInt()
+            val topPx = (control.y * canvasHeightPx - hPx / 2f).roundToInt()
+
+            val wDp = with(density) { wPx.toDp() }
+            val hDp = with(density) { hPx.toDp() }
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(leftPx, topPx) }
+                    .size(wDp, hDp)
+                    .rotate(control.rotationDegrees)
+                    .alpha(control.opacity)
+            ) {
+                when (control.type) {
+                    ControlType.STEERING_WHEEL -> SteeringWheelControl(
+                        control = control,
+                        accumulator = accumulator,
+                        gyroSensor = gyroSensor,
+                        haptics = haptics,
+                        hapticsEnabled = hapticsEnabled,
+                        isPreviewOnly = isPreviewOnly,
+                        onFlagsChanged = onFlagsChanged
+                    )
+                    ControlType.SLIDER, ControlType.TRIGGER -> AnalogPedalOrTriggerControl(
+                        control = control,
+                        accumulator = accumulator,
+                        haptics = haptics,
+                        hapticsEnabled = hapticsEnabled,
+                        isPreviewOnly = isPreviewOnly
+                    )
+                    ControlType.ANALOG_STICK -> AnalogStickControl(
+                        control = control,
+                        accumulator = accumulator,
+                        isPreviewOnly = isPreviewOnly
+                    )
+                    ControlType.DPAD -> DPadControl(
+                        control = control,
+                        accumulator = accumulator,
+                        haptics = haptics,
+                        hapticsEnabled = hapticsEnabled,
+                        isPreviewOnly = isPreviewOnly
+                    )
+                    ControlType.TOUCH_AREA -> TouchAreaControl(
+                        control = control,
+                        accumulator = accumulator,
+                        isPreviewOnly = isPreviewOnly
+                    )
+                    ControlType.BUTTON -> GamepadButtonControl(
+                        control = control,
+                        accumulator = accumulator,
+                        haptics = haptics,
+                        hapticsEnabled = hapticsEnabled,
+                        isPreviewOnly = isPreviewOnly
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SteeringWheelControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    gyroSensor: GyroscopeSteeringSensor,
+    haptics: HapticFeedbackController,
+    hapticsEnabled: Boolean,
+    isPreviewOnly: Boolean,
+    onFlagsChanged: (Boolean, Boolean) -> Unit
+) {
+    val engine = remember(control.id) { SteeringWheelEngine(control.steeringConfig) }
+    var wheelAngleDeg by remember(control.id) { mutableFloatStateOf(0f) }
+    var normalizedOut by remember(control.id) { mutableFloatStateOf(0f) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    var wasNearCenter by remember { mutableStateOf(true) }
+
+    LaunchedEffect(control.steeringConfig) {
+        engine.updateConfig(control.steeringConfig)
+        onFlagsChanged(true, control.steeringConfig.gyroSteeringEnabled)
+    }
+
+    DisposableEffect(control.steeringConfig.gyroSteeringEnabled, isPreviewOnly) {
+        if (!isPreviewOnly && control.steeringConfig.gyroSteeringEnabled) {
+            gyroSensor.start()
+        }
+        onDispose {
+            if (control.steeringConfig.gyroSteeringEnabled) {
+                gyroSensor.stop()
+            }
+        }
+    }
+
+    LaunchedEffect(control.id, isPreviewOnly) {
+        if (isPreviewOnly) return@LaunchedEffect
+        var lastNs = System.nanoTime()
+        while (true) {
+            delay(8L) // ~120 Hz physics & smoothing loop
+            val nowNs = System.nanoTime()
+            val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
+            lastNs = nowNs
+
+            if (control.steeringConfig.gyroSteeringEnabled) {
+                engine.updateGyroRollRadians(gyroSensor.currentRollRadians)
+            }
+            val value = engine.step(dt)
+            val deg = engine.currentWheelDegrees
+            wheelAngleDeg = deg
+            normalizedOut = value
+
+            val nearCenter = abs(deg) < 4f
+            if (!wasNearCenter && nearCenter && activePointerId != null) {
+                haptics.tick(hapticsEnabled)
+            }
+            wasNearCenter = nearCenter
+
+            val axis = control.axisX ?: DrivePadAxis.STEERING
+            accumulator.setControlAxes(control.id, mapOf(axis to value))
+        }
+    }
+
+    val accent = Color(control.accentColorHex)
+    val base = Color(control.colorHex)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { sizePx = it }
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id, control.steeringConfig) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val cx = sizePx.width / 2f
+                            val cy = sizePx.height / 2f
+
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    engine.onPointerDown(down.position.x - cx, down.position.y - cy)
+                                    haptics.tick(hapticsEnabled)
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    engine.onPointerUp()
+                                } else {
+                                    engine.onPointerMove(tracked.position.x - cx, tracked.position.y - cy)
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+            val diameter = minOf(size.width, size.height)
+            val radius = diameter / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val rimWidth = (radius * 0.17f).coerceIn(18f, 44f)
+
+            // Outer ambient range ring
+            drawCircle(
+                color = accent.copy(alpha = 0.16f),
+                radius = radius,
+                center = center,
+                style = Stroke(width = 4f)
+            )
+
+            // Active lock progress arc from 12 o'clock
+            val sweepDeg = (normalizedOut * 180f).coerceIn(-180f, 180f)
+            drawArc(
+                color = accent.copy(alpha = 0.7f),
+                startAngle = -90f,
+                sweepAngle = sweepDeg,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(diameter, diameter),
+                style = Stroke(width = 6f, cap = StrokeCap.Round)
+            )
+
+            rotate(degrees = wheelAngleDeg, pivot = center) {
+                // Main wheel rim
+                drawCircle(
+                    color = base,
+                    radius = radius - rimWidth * 0.6f,
+                    center = center,
+                    style = Stroke(width = rimWidth)
+                )
+                drawCircle(
+                    color = accent.copy(alpha = 0.45f),
+                    radius = radius - rimWidth * 0.1f,
+                    center = center,
+                    style = Stroke(width = 3f)
+                )
+
+                // 3 metallic spokes
+                val spokeRadius = radius - rimWidth * 0.6f
+                drawLine(
+                    color = Color(0xFF2D3748),
+                    start = Offset(center.x - spokeRadius, center.y),
+                    end = Offset(center.x + spokeRadius, center.y),
+                    strokeWidth = rimWidth * 0.55f,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color(0xFF2D3748),
+                    start = center,
+                    end = Offset(center.x, center.y + spokeRadius),
+                    strokeWidth = rimWidth * 0.60f,
+                    cap = StrokeCap.Round
+                )
+
+                // Top 12 o'clock center stripe
+                drawLine(
+                    color = DrivePadColors.AccentAmber,
+                    start = Offset(center.x, center.y - radius + 2f),
+                    end = Offset(center.x, center.y - radius + rimWidth + 4f),
+                    strokeWidth = 10f,
+                    cap = StrokeCap.Round
+                )
+
+                // Center hub
+                drawCircle(
+                    color = Color(0xFF10151E),
+                    radius = radius * 0.28f,
+                    center = center
+                )
+                drawCircle(
+                    color = accent,
+                    radius = radius * 0.28f,
+                    center = center,
+                    style = Stroke(width = 3.5f)
+                )
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${wheelAngleDeg.roundToInt()}°",
+                color = DrivePadColors.TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = buildString {
+                    append(if (control.steeringConfig.mode == SteeringMode.ABSOLUTE) "ABS" else "REL")
+                    if (control.steeringConfig.gyroSteeringEnabled) append("+GYRO")
+                },
+                color = accent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalogPedalOrTriggerControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    haptics: HapticFeedbackController,
+    hapticsEnabled: Boolean,
+    isPreviewOnly: Boolean
+) {
+    var value by remember(control.id) { mutableFloatStateOf(0f) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    val accent = Color(control.accentColorHex)
+    val bg = Color(control.colorHex)
+    val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
+    val axis = control.axisY ?: control.axisX ?: DrivePadAxis.ACCELERATOR
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(bg)
+            .border(1.5.dp, if (value > 0.02f) accent else DrivePadColors.BorderSubtle, shape)
+            .onSizeChanged { sizePx = it }
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    val v = PedalEngine.computeTravel(down.position.y, sizePx.height.toFloat())
+                                    value = v
+                                    accumulator.setControlAxes(control.id, mapOf(axis to v))
+                                    haptics.tick(hapticsEnabled)
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    value = 0f
+                                    accumulator.setControlAxes(control.id, mapOf(axis to 0f))
+                                } else {
+                                    val v = PedalEngine.computeTravel(tracked.position.y, sizePx.height.toFloat())
+                                    value = v
+                                    accumulator.setControlAxes(control.id, mapOf(axis to v))
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+    ) {
+        // Live analog fill from bottom
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(value.coerceIn(0f, 1f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(accent.copy(alpha = 0.80f), accent.copy(alpha = 0.28f))
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "${(value * 100f).roundToInt()}%",
+                color = DrivePadColors.TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = control.label,
+                color = DrivePadColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalogStickControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    isPreviewOnly: Boolean
+) {
+    var knobX by remember { mutableFloatStateOf(0f) }
+    var knobY by remember { mutableFloatStateOf(0f) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    val accent = Color(control.accentColorHex)
+    val bg = Color(control.colorHex)
+    val axisX = control.axisX ?: DrivePadAxis.LEFT_STICK_X
+    val axisY = control.axisY ?: DrivePadAxis.LEFT_STICK_Y
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.5.dp, accent.copy(alpha = 0.45f), CircleShape)
+            .onSizeChanged { sizePx = it }
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val cx = sizePx.width / 2f
+                            val cy = sizePx.height / 2f
+                            val maxR = minOf(cx, cy) * 0.8f
+
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    val out = AnalogStickEngine.computeStick(down.position.x - cx, down.position.y - cy, maxR)
+                                    knobX = out.x
+                                    knobY = out.y
+                                    accumulator.setControlAxes(control.id, mapOf(axisX to out.x, axisY to out.y))
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    knobX = 0f
+                                    knobY = 0f
+                                    accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+                                } else {
+                                    val out = AnalogStickEngine.computeStick(tracked.position.x - cx, tracked.position.y - cy, maxR)
+                                    knobX = out.x
+                                    knobY = out.y
+                                    accumulator.setControlAxes(control.id, mapOf(axisX to out.x, axisY to out.y))
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val travel = minOf(sizePx.width, sizePx.height) * 0.28f
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((knobX * travel).roundToInt(), (knobY * travel).roundToInt()) }
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.30f))
+                .border(2.dp, accent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(control.label, color = DrivePadColors.TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun DPadControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    haptics: HapticFeedbackController,
+    hapticsEnabled: Boolean,
+    isPreviewOnly: Boolean
+) {
+    var currentHat by remember { mutableIntStateOf(0x0F) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    val accent = Color(control.accentColorHex)
+    val bg = Color(control.colorHex)
+    val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(bg)
+            .border(1.5.dp, if (currentHat != 0x0F) accent else DrivePadColors.BorderSubtle, shape)
+            .onSizeChanged { sizePx = it }
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val cx = sizePx.width / 2f
+                            val cy = sizePx.height / 2f
+                            val minR = minOf(cx, cy) * 0.22f
+
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    val hat = AnalogStickEngine.computeDPadHat(down.position.x - cx, down.position.y - cy, minR)
+                                    if (hat != currentHat) haptics.tick(hapticsEnabled)
+                                    currentHat = hat
+                                    accumulator.setDPadHat(hat)
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    currentHat = 0x0F
+                                    accumulator.setDPadHat(0x0F)
+                                } else {
+                                    val hat = AnalogStickEngine.computeDPadHat(tracked.position.x - cx, tracked.position.y - cy, minR)
+                                    if (hat != currentHat) haptics.tick(hapticsEnabled)
+                                    currentHat = hat
+                                    accumulator.setDPadHat(hat)
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = when (currentHat) {
+                0 -> "▲"
+                1 -> "◥"
+                2 -> "▶"
+                3 -> "◢"
+                4 -> "▼"
+                5 -> "◣"
+                6 -> "◀"
+                7 -> "◤"
+                else -> "✚"
+            },
+            color = if (currentHat != 0x0F) accent else DrivePadColors.TextSecondary,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun TouchAreaControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    isPreviewOnly: Boolean
+) {
+    var active by remember { mutableStateOf(false) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+    var lastPos by remember { mutableStateOf(Offset.Zero) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    val accent = Color(control.accentColorHex)
+    val bg = Color(control.colorHex)
+    val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
+    val axisX = control.axisX ?: DrivePadAxis.RIGHT_STICK_X
+    val axisY = control.axisY ?: DrivePadAxis.RIGHT_STICK_Y
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(bg)
+            .border(1.5.dp, if (active) accent else DrivePadColors.BorderSubtle, shape)
+            .onSizeChanged { sizePx = it }
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    active = true
+                                    lastPos = down.position
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    active = false
+                                    accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+                                } else {
+                                    val dx = ((tracked.position.x - lastPos.x) / (sizePx.width * 0.12f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                    val dy = ((tracked.position.y - lastPos.y) / (sizePx.height * 0.12f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                    lastPos = tracked.position
+                                    accumulator.setControlAxes(control.id, mapOf(axisX to dx, axisY to dy))
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = control.label,
+            color = if (active) accent else DrivePadColors.TextMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun GamepadButtonControl(
+    control: ControlElement,
+    accumulator: LiveControllerStateAccumulator,
+    haptics: HapticFeedbackController,
+    hapticsEnabled: Boolean,
+    isPreviewOnly: Boolean
+) {
+    var pressed by remember { mutableStateOf(false) }
+    var toggled by remember(control.id) { mutableStateOf(accumulator.isToggled(control.id)) }
+    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
+
+    val accent = Color(control.accentColorHex)
+    val bg = Color(control.colorHex)
+    val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
+    val isActiveVisual = pressed || (control.toggleMode && toggled)
+    val mask = control.primaryButton?.bitMask ?: 0
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(if (isActiveVisual) accent.copy(alpha = 0.28f) else bg)
+            .border(1.5.dp, if (isActiveVisual) accent else DrivePadColors.BorderSubtle, shape)
+            .then(
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id, control.toggleMode, mask) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (activePointerId == null) {
+                                val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                                if (down != null) {
+                                    activePointerId = down.id
+                                    pressed = true
+                                    haptics.click(hapticsEnabled)
+                                    if (control.toggleMode) {
+                                        toggled = accumulator.toggleControlButton(control.id, mask)
+                                    } else {
+                                        accumulator.setControlButton(control.id, mask, true)
+                                    }
+                                    down.consume()
+                                }
+                            } else {
+                                val tracked = event.changes.firstOrNull { it.id == activePointerId }
+                                if (tracked == null || !tracked.pressed) {
+                                    activePointerId = null
+                                    pressed = false
+                                    if (!control.toggleMode) {
+                                        accumulator.setControlButton(control.id, mask, false)
+                                    }
+                                } else {
+                                    tracked.consume()
+                                }
+                            }
+                        }
+                    }
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(4.dp)) {
+            Text(
+                text = control.label,
+                color = if (isActiveVisual) DrivePadColors.TextPrimary else DrivePadColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            if (control.toggleMode) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 3.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (toggled) accent else DrivePadColors.TextMuted.copy(alpha = 0.4f))
+                )
+            }
+        }
+    }
+}

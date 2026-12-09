@@ -1,0 +1,181 @@
+using System.Text.Json;
+using DrivePad.Core.Models;
+using DrivePad.Core.Networking;
+using DrivePad.Protocol;
+using Xunit;
+
+namespace DrivePad.Tests;
+
+public sealed class DrivePadTests
+{
+    [Fact]
+    public void PacketEncodeDecodeRoundTrip()
+    {
+        var original = new DrivePadInputPacket(
+            Flags: PacketFlags.SteeringActive | PacketFlags.GyroActive,
+            SessionId: 0x12345678u,
+            Sequence: 42u,
+            TimestampMicros: 9_876_543_210ul,
+            Buttons: DrivePadButton.Rb.BitMask() | DrivePadButton.IndicatorLeft.BitMask(),
+            DpadHat: 2,
+            LeftStickX: -0.5f,
+            LeftStickY: 0.25f,
+            RightStickX: 0.75f,
+            RightStickY: -1.0f,
+            Steering: -0.625f,
+            Accelerator: 0.85f,
+            Brake: 0.0f,
+            LeftTrigger: 0.1f,
+            RightTrigger: 0.9f);
+
+        byte[] data = DrivePadPacketCodec.Encode(original);
+        Assert.Equal(48, data.Length);
+        Assert.Equal((byte)0x44, data[0]);
+        Assert.Equal((byte)0x50, data[1]);
+        Assert.Equal((byte)1, data[2]);
+
+        DrivePadInputPacket decoded = DrivePadPacketCodec.Decode(data);
+        Assert.Equal(original.Flags, decoded.Flags);
+        Assert.Equal(original.SessionId, decoded.SessionId);
+        Assert.Equal(original.Sequence, decoded.Sequence);
+        Assert.Equal(original.TimestampMicros, decoded.TimestampMicros);
+        Assert.Equal(original.Buttons, decoded.Buttons);
+        Assert.Equal(original.DpadHat, decoded.DpadHat);
+        Assert.Equal(original.Steering, decoded.Steering, 4);
+        Assert.Equal(original.Accelerator, decoded.Accelerator, 4);
+        Assert.Equal(original.Brake, decoded.Brake, 4);
+        Assert.Equal(original.LeftStickX, decoded.LeftStickX, 4);
+        Assert.Equal(original.RightStickY, decoded.RightStickY, 4);
+    }
+
+    [Fact]
+    public void CorruptedPacketFailsCrc()
+    {
+        byte[] data = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: 1, Steering: 0.5f));
+        data[34] ^= 0xFF;
+
+        var ex = Assert.Throws<PacketDecodeException>(() => DrivePadPacketCodec.Decode(data));
+        Assert.Equal(PacketDecodeFailureReason.ChecksumMismatch, ex.Reason);
+    }
+
+    [Fact]
+    public void ControlFrameCodecRoundTripAndPartialBuffer()
+    {
+        var req = new ControlMessage.PairRequest(new PairRequestPayload
+        {
+            DeviceId = "pixel-9",
+            DeviceName = "Pixel 9 Pro",
+            DeviceModel = "Pixel 9 Pro",
+            OsVersion = "Android 15",
+            Pin = "482910"
+        });
+        var ping = new ControlMessage.Ping(new PingPayload { ClientTimeMicros = 123456 });
+
+        byte[] reqBytes = ControlFrameCodec.Encode(req);
+        byte[] pingBytes = ControlFrameCodec.Encode(ping);
+
+        var buffer = new List<byte>();
+        buffer.AddRange(reqBytes.AsSpan(0, 10).ToArray());
+        Assert.Empty(ControlFrameCodec.DecodeFrames(buffer));
+
+        buffer.AddRange(reqBytes.AsSpan(10).ToArray());
+        buffer.AddRange(pingBytes);
+
+        List<ControlMessage> decoded = ControlFrameCodec.DecodeFrames(buffer);
+        Assert.Equal(2, decoded.Count);
+        Assert.Equal(req, decoded[0]);
+        Assert.Equal(ping, decoded[1]);
+        Assert.Empty(buffer);
+    }
+
+    [Fact]
+    public void UdpReceiverSequenceLossOutOfOrderAndWraparound()
+    {
+        using var receiver = new UdpInputReceiver();
+        byte[] p1 = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: 10, Steering: 0.25f));
+        byte[] p3 = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: 12, Steering: 0.50f));
+        byte[] p2Late = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: 11, Steering: -0.90f));
+        byte[] pMax = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: uint.MaxValue, Steering: 0.10f));
+        byte[] pWrap = DrivePadPacketCodec.Encode(new DrivePadInputPacket(Sequence: 0, Steering: 0.75f));
+
+        receiver.IngestPacketData(p1);
+        receiver.IngestPacketData(p3);
+        receiver.IngestPacketData(p2Late);
+
+        var (state, diag) = receiver.Snapshot();
+        Assert.Equal(2ul, diag.PacketsReceived);
+        Assert.Equal(1ul, diag.PacketsLost);
+        Assert.Equal(1ul, diag.PacketsDroppedOutOfOrder);
+        Assert.Equal(0.50f, state.Steering, 4);
+
+        // Wraparound check: uint.MaxValue -> 0 is delta +1 (not lost or out of order)
+        using var wrapReceiver = new UdpInputReceiver();
+        wrapReceiver.IngestPacketData(pMax);
+        wrapReceiver.IngestPacketData(pWrap);
+        var (wrapState, wrapDiag) = wrapReceiver.Snapshot();
+        Assert.Equal(2ul, wrapDiag.PacketsReceived);
+        Assert.Equal(0ul, wrapDiag.PacketsLost);
+        Assert.Equal(0.75f, wrapState.Steering, 4);
+    }
+
+    [Fact]
+    public void SharedProtocolTestVectorsFileMatchesCodec()
+    {
+        string? dir = AppContext.BaseDirectory;
+        string? vectorPath = null;
+        while (dir is not null)
+        {
+            string candidate = Path.Combine(dir, "protocol", "test_vectors.json");
+            if (File.Exists(candidate))
+            {
+                vectorPath = candidate;
+                break;
+            }
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+
+        Assert.NotNull(vectorPath);
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(vectorPath!));
+        JsonElement vectors = doc.RootElement.GetProperty("vectors");
+        Assert.Equal(2, vectors.GetArrayLength());
+
+        foreach (JsonElement vec in vectors.EnumerateArray())
+        {
+            JsonElement p = vec.GetProperty("packet");
+            var packet = new DrivePadInputPacket(
+                Flags: (PacketFlags)p.GetProperty("flags").GetByte(),
+                SessionId: p.GetProperty("sessionId").GetUInt32(),
+                Sequence: p.GetProperty("sequence").GetUInt32(),
+                TimestampMicros: p.GetProperty("timestampMicros").GetUInt64(),
+                Buttons: p.GetProperty("buttons").GetUInt32(),
+                DpadHat: p.GetProperty("dpadHat").GetByte(),
+                LeftStickX: p.GetProperty("leftStickX").GetSingle(),
+                LeftStickY: p.GetProperty("leftStickY").GetSingle(),
+                RightStickX: p.GetProperty("rightStickX").GetSingle(),
+                RightStickY: p.GetProperty("rightStickY").GetSingle(),
+                Steering: p.GetProperty("steering").GetSingle(),
+                Accelerator: p.GetProperty("accelerator").GetSingle(),
+                Brake: p.GetProperty("brake").GetSingle(),
+                LeftTrigger: p.GetProperty("leftTrigger").GetSingle(),
+                RightTrigger: p.GetProperty("rightTrigger").GetSingle());
+
+            byte[] encoded = DrivePadPacketCodec.Encode(packet);
+            DrivePadInputPacket decoded = DrivePadPacketCodec.Decode(encoded);
+            Assert.Equal(packet.Sequence, decoded.Sequence);
+            Assert.Equal(packet.Buttons, decoded.Buttons);
+            Assert.Equal(packet.Steering, decoded.Steering, 3);
+            Assert.Equal(packet.Accelerator, decoded.Accelerator, 3);
+        }
+    }
+
+    [Fact]
+    public void DefaultMappingProfilesContainExpectedRules()
+    {
+        var ets2 = ControllerMappingProfile.CreateEts2Default();
+        var std = ControllerMappingProfile.CreateStandardGamepad();
+        Assert.Equal(8, ets2.AxisRules.Count);
+        Assert.Equal(32, ets2.ButtonRules.Count);
+        Assert.Equal(6, std.AxisRules.Count);
+        Assert.Equal(32, std.ButtonRules.Count);
+    }
+}

@@ -1,0 +1,81 @@
+<Window x:Class="DrivePad.WinApp.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:DrivePad.WinApp.Views"
+        Title="DrivePad Companion for Windows"
+        Width="1160" Height="760"
+        MinWidth="1000" MinHeight="660"
+        Background="{StaticResource BgPrimaryBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0"
+                Background="#FF0B0E14"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,18,16,16">
+                    <Ellipse Width="28" Height="28" Stroke="{StaticResource AccentCyanBrush}" StrokeThickness="3" VerticalAlignment="Center" />
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="DRIVEPAD"
+                                   FontSize="15" FontWeight="Heavy"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="Windows Companion"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Footer Status -->
+                <Border DockPanel.Dock="Bottom"
+                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="14">
+                    <StackPanel>
+                        <Border Background="#22FFFFFF" CornerRadius="10" HorizontalAlignment="Left" Padding="10,4" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" Fill="{Binding ServerStatusBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding ServerSidebarLabel}"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{Binding ServerStatusBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding RateLossFooterText}"
+                                   FontFamily="Consolas"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Navigation Tabs -->
+                <StackPanel Margin="4,4,4,0">
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsDashboardTab}" Content="Dashboard" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsDevicesTab}" Content="Android Devices" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsMonitorTab}" Content="Input Monitor" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsMappingTab}" Content="Controller Mapping" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsBackendTab}" Content="Output Backend" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsNetworkTab}" Content="Network Settings" />
+                    <RadioButton Style="{StaticResource NavRadioButtonStyle}" IsChecked="{Binding IsDiagnosticsTab}" Content="Diagnostics" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Detail Content -->
+        <Grid Grid.Column="1" Background="{StaticResource BgPrimaryBrush}">
+            <views:DashboardView Visibility="{Binding IsDashboardTab, Converter={StaticResource BoolToVis}}" />
+            <views:ConnectedDevicesView Visibility="{Binding IsDevicesTab, Converter={StaticResource BoolToVis}}" />
+            <views:InputMonitorView Visibility="{Binding IsMonitorTab, Converter={StaticResource BoolToVis}}" />
+            <views:ControllerMappingView Visibility="{Binding IsMappingTab, Converter={StaticResource BoolToVis}}" />
+            <views:BackendSettingsView Visibility="{Binding IsBackendTab, Converter={StaticResource BoolToVis}}" />
+            <views:NetworkSettingsView Visibility="{Binding IsNetworkTab, Converter={StaticResource BoolToVis}}" />
+            <views:DiagnosticsView Visibility="{Binding IsDiagnosticsTab, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+    </Grid>
+</Window>

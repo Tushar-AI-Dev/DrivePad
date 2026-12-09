@@ -1,0 +1,39 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrivePad.Protocol", "src\DrivePad.Protocol\DrivePad.Protocol.csproj", "{B5E4A211-8B4A-4C93-9C41-100000000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrivePad.Core", "src\DrivePad.Core\DrivePad.Core.csproj", "{B5E4A211-8B4A-4C93-9C41-100000000002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrivePad.WinApp", "src\DrivePad.WinApp\DrivePad.WinApp.csproj", "{B5E4A211-8B4A-4C93-9C41-100000000003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrivePad.Tests", "tests\DrivePad.Tests\DrivePad.Tests.csproj", "{B5E4A211-8B4A-4C93-9C41-100000000004}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B5E4A211-8B4A-4C93-9C41-100000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5E4A211-8B4A-4C93-9C41-100000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

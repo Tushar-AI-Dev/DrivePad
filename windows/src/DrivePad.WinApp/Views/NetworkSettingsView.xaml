@@ -1,0 +1,77 @@
+<UserControl x:Class="DrivePad.WinApp.Views.NetworkSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <DockPanel LastChildFill="False" Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Network Settings" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="Configure Wi-Fi ports, UDP discovery beacons, pairing security, and Windows Firewall"
+                               FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Copy Firewall Rule" Command="{Binding CopyFirewallCommand}" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}" Content="Apply &amp; Restart Server" Command="{Binding ApplyNetworkSettingsCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Transport Ports -->
+            <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Transport Ports" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="UDP for 60-120 Hz input frames, TCP for pairing &amp; layout sync" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="UDP Input Port" VerticalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource DarkTextBoxStyle}" Text="{Binding UdpPortSetting}" Margin="0,0,0,10" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="TCP Control Port" VerticalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource DarkTextBoxStyle}" Text="{Binding TcpPortSetting}" Margin="0,0,0,10" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="UDP Discovery Beacon Port" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource DarkTextBoxStyle}" Text="{Binding DiscoveryPortSetting}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Discovery & Pairing Security -->
+            <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Discovery &amp; Pairing Security" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}" Content="Broadcast UDP Discovery Beacon (47801)" IsChecked="{Binding EnableUdpBeaconSetting}" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}" Content="Require 6-Digit Pairing PIN" IsChecked="{Binding RequirePinSetting}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Current PIN:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding PairingPinRaw}" FontFamily="Consolas" FontSize="16" FontWeight="Bold"
+                                   Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Regenerate" Command="{Binding RegeneratePinCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Failsafe -->
+            <Border Style="{StaticResource CockpitCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Stale Input &amp; Disconnect Failsafe" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Reset controller to Safe Neutral on disconnect or timeout"
+                              IsChecked="{Binding NeutralizeOnDisconnectSetting}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding StaleTimeoutLabel}" FontFamily="Consolas" FontSize="13" Width="250" VerticalAlignment="Center" />
+                        <Slider Minimum="150" Maximum="1500" TickFrequency="50" IsSnapToTickEnabled="True"
+                                Value="{Binding StaleTimeoutMsSetting}" Width="240" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

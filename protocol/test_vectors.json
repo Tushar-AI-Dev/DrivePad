@@ -1,0 +1,45 @@
+{
+  "description": "Shared binary packet test vectors verified by both Swift and Kotlin test suites.",
+  "vectors": [
+    {
+      "name": "neutral_frame",
+      "packet": {
+        "flags": 1,
+        "sessionId": 0,
+        "sequence": 1,
+        "timestampMicros": 1000000,
+        "buttons": 0,
+        "dpadHat": 15,
+        "leftStickX": 0.0,
+        "leftStickY": 0.0,
+        "rightStickX": 0.0,
+        "rightStickY": 0.0,
+        "steering": 0.0,
+        "accelerator": 0.0,
+        "brake": 0.0,
+        "leftTrigger": 0.0,
+        "rightTrigger": 0.0
+      }
+    },
+    {
+      "name": "ets2_left_turn_throttle",
+      "packet": {
+        "flags": 2,
+        "sessionId": 305419896,
+        "sequence": 42,
+        "timestampMicros": 9876543210,
+        "buttons": 4128,
+        "dpadHat": 2,
+        "leftStickX": -0.5,
+        "leftStickY": 0.25,
+        "rightStickX": 0.75,
+        "rightStickY": -1.0,
+        "steering": -0.625,
+        "accelerator": 0.85,
+        "brake": 0.0,
+        "leftTrigger": 0.1,
+        "rightTrigger": 0.9
+      }
+    }
+  ]
+}

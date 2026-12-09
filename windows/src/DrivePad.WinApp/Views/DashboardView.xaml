@@ -1,0 +1,189 @@
+<UserControl x:Class="DrivePad.WinApp.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <!-- Header Bar -->
+            <DockPanel LastChildFill="False" Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Companion Dashboard" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="Real-time Wi-Fi bridge between Android DrivePad and Windows PC / ETS2"
+                               FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                            Content="Send Test Pulse"
+                            Command="{Binding SendTestPulseCommand}"
+                            Margin="0,0,10,0" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}"
+                            Content="{Binding ServerToggleLabel}"
+                            Command="{Binding ToggleServerCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Error Banner -->
+            <Border Visibility="{Binding ErrorBannerVisibility}"
+                    Background="#24F54D57" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <TextBlock Text="{Binding ErrorBannerText}" Foreground="{StaticResource AccentRedBrush}" FontSize="12" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Backend Warning Banner -->
+            <Border Visibility="{Binding BackendWarningVisibility}"
+                    Background="#24FAAD2E" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Button Style="{StaticResource AmberButtonStyle}" Content="Install ViGEmBus" Command="{Binding OpenViGEmDownloadCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check" Command="{Binding ReconnectBackendCommand}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding BackendWarningReason}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding BackendWarningRemediation}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 3 Summary Cards -->
+            <UniformGrid Columns="3" Margin="0,0,0,14">
+                <!-- Wi-Fi Receiver Card -->
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="0,0,7,0">
+                    <StackPanel>
+                        <TextBlock Text="Wi-Fi Receiver" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="UDP Input + TCP Control" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,10" />
+                        <DockPanel Margin="0,0,0,10">
+                            <Border DockPanel.Dock="Left" Background="#22FFFFFF" CornerRadius="10" Padding="10,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding ServerStatusBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding ServerCardLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding ServerStatusBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding OnlineDevicesSummary}"
+                                       FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        </DockPanel>
+                        <Separator Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding PacketRateCardText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding LatencyJitterCardText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding InputStateCardText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Output Backend Card -->
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="7,0,7,0">
+                    <StackPanel>
+                        <TextBlock Text="Output Backend" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ActiveBackendName}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,10" />
+                        <DockPanel Margin="0,0,0,10">
+                            <Border DockPanel.Dock="Left" Background="#22FFFFFF" CornerRadius="10" Padding="10,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding BackendStatusBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding BackendShortLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding BackendStatusBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonStyle}" Content="Configure"
+                                    Command="{Binding NavigateTabCommand}" CommandParameter="Backend" Padding="10,4" HorizontalAlignment="Right" />
+                        </DockPanel>
+                        <Separator Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding BackendDetailMessage}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Pairing & LAN Card -->
+                <Border Style="{StaticResource CockpitCardStyle}" Margin="7,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Pairing &amp; LAN Address" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Connect from Android Connections tab" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,10" />
+                        <TextBlock Visibility="{Binding HasNoLocalIps}"
+                                   Text="No active IPv4 LAN adapter detected"
+                                   FontSize="12" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding Coordinator.LocalIpAddresses}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,3" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding PortsSummary}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,8" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding PairingPinDisplay}" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Command="{Binding RegeneratePinCommand}" Padding="10,4" HorizontalAlignment="Right" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Telemetry Preview & Event Log -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CockpitCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Live Cockpit Telemetry" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Continuous steering &amp; analog pedals" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- Compact Steering Wheel Gauge -->
+                            <Grid Grid.Column="0" Width="120" Height="120" HorizontalAlignment="Left">
+                                <Ellipse Stroke="{StaticResource BgElevatedBrush}" StrokeThickness="12" />
+                                <Ellipse Stroke="#552EC7F5" StrokeThickness="2" Margin="8" />
+                                <Grid RenderTransformOrigin="0.5,0.5">
+                                    <Grid.RenderTransform>
+                                        <RotateTransform Angle="{Binding WheelRotationAngle}" />
+                                    </Grid.RenderTransform>
+                                    <Border Width="4" Height="14" Background="{StaticResource AccentAmberBrush}" CornerRadius="2" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <Border Width="86" Height="8" Background="{StaticResource TextSecondaryBrush}" CornerRadius="3" VerticalAlignment="Center" />
+                                    <Border Width="8" Height="42" Background="{StaticResource TextSecondaryBrush}" CornerRadius="3" VerticalAlignment="Bottom" Margin="0,0,0,18" />
+                                </Grid>
+                                <Ellipse Width="28" Height="28" Fill="{StaticResource BgPrimaryBrush}" Stroke="{StaticResource AccentCyanBrush}" StrokeThickness="2" />
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Text="Accelerator" FontSize="12" />
+                                    <TextBlock Text="{Binding AcceleratorText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
+                                </DockPanel>
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding AcceleratorValue}" Height="8" Foreground="{StaticResource AccentGreenBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Text="Brake" FontSize="12" />
+                                    <TextBlock Text="{Binding BrakeText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentRedBrush}" HorizontalAlignment="Right" />
+                                </DockPanel>
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BrakeValue}" Height="8" Foreground="{StaticResource AccentRedBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Text="Left Stick X" FontSize="12" />
+                                    <TextBlock Text="{Binding LeftStickXNormText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                                </DockPanel>
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding LeftStickXNorm}" Height="8" Foreground="{StaticResource AccentCyanBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,10" />
+
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Full Input Monitor"
+                                        Command="{Binding NavigateTabCommand}" CommandParameter="Monitor" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CockpitCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Event Log" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Recent pairing, sync, and backend events" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,12" />
+                        <TextBlock Visibility="{Binding HasNoEvents}" Text="No events recorded yet." FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <ItemsControl ItemsSource="{Binding Coordinator.EventLog}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,5" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

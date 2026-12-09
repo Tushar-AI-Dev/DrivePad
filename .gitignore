@@ -1,0 +1,30 @@
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.user
+*.suo
+*.xcuserdata/
+
+# macOS Swift / Xcode build artifacts
+macos/.build/
+macos/dist/
+macos/*.xcodeproj/xcuserdata/
+macos/*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Android Gradle build artifacts & local SDK path
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
+# Windows .NET build & publish artifacts
+windows/**/bin/
+windows/**/obj/
+windows/dist/
+windows/.vs/
+*.exe
+*.dmg
