@@ -8,7 +8,7 @@ namespace DrivePad.Core.Backends;
 /// Shared Win32 SendInput helper using hardware scan codes so DirectX / ETS2 / raw-input games
 /// reliably register keyboard and relative mouse movements on Windows 10/11.
 /// </summary>
-internal static partial class Win32SendInputNative
+internal static class Win32SendInputNative
 {
     internal const uint InputMouse = 0;
     internal const uint InputKeyboard = 1;
@@ -69,11 +69,11 @@ internal static partial class Win32SendInputNative
         public ushort WParamH;
     }
 
-    [LibraryImport("user32.dll", SetLastError = true)]
-    internal static partial uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
-    [LibraryImport("user32.dll")]
-    internal static partial uint MapVirtualKeyW(uint uCode, uint uMapType);
+    [DllImport("user32.dll")]
+    internal static extern uint MapVirtualKeyW(uint uCode, uint uMapType);
 
     internal static bool IsExtendedVirtualKey(ushort vk) => vk switch
     {

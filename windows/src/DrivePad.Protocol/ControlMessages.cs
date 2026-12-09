@@ -176,9 +176,9 @@ public static class ControlFrameCodec
     public static List<ControlMessage> DecodeFrames(List<byte> buffer)
     {
         var messages = new List<ControlMessage>();
+        Span<byte> lenBytes = stackalloc byte[4];
         while (buffer.Count >= 4)
         {
-            Span<byte> lenBytes = stackalloc byte[4];
             for (int i = 0; i < 4; i++) lenBytes[i] = buffer[i];
             uint length = BinaryPrimitives.ReadUInt32BigEndian(lenBytes);
 
