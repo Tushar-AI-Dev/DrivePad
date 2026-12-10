@@ -18,6 +18,7 @@ import com.drivepad.app.input.HapticFeedbackController
 import com.drivepad.app.input.LiveControllerStateAccumulator
 import com.drivepad.app.protocol.DrivePadInputState
 import com.drivepad.app.protocol.DrivePadProtocolConstants
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -145,7 +146,9 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
             repository.markLayoutUsed(layoutId)
             val chosen = layouts.value.firstOrNull { it.id == layoutId }
             if (chosen != null) {
-                networkClient.sendLayoutSync(chosen)
+                viewModelScope.launch(Dispatchers.IO) {
+                    networkClient.sendLayoutSync(chosen)
+                }
             }
         }
     }
@@ -158,12 +161,14 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
     fun exitGameplay() {
         _isGameplayActive.value = false
         stateAccumulator.clearAll()
-        networkClient.sendNeutralImmediate()
+        viewModelScope.launch(Dispatchers.IO) {
+            networkClient.sendNeutralImmediate()
+        }
         gyroSensor.stop()
     }
 
     fun saveLayout(layout: ControllerLayout) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.saveLayout(layout)
             if (layout.id == activeLayoutId.value) {
                 networkClient.sendLayoutSync(layout)
@@ -213,7 +218,9 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
 
     fun onAppPaused() {
         stateAccumulator.clearAll()
-        networkClient.sendNeutralImmediate()
+        viewModelScope.launch(Dispatchers.IO) {
+            networkClient.sendNeutralImmediate()
+        }
         gyroSensor.stop()
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,10 +43,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,9 +59,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +78,9 @@ import com.drivepad.app.protocol.DrivePadButton
 import com.drivepad.app.ui.DrivePadViewModel
 import com.drivepad.app.ui.components.InteractiveControllerCanvas
 import com.drivepad.app.ui.theme.DrivePadColors
+import kotlinx.coroutines.delay
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val COLOR_SWATCHES = listOf(
@@ -83,29 +92,73 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
     val activeLayout by viewModel.activeLayout.collectAsState()
     val settings by viewModel.settings.collectAsState()
 
+    // Local in-memory draft layout so drag/resize/sliders run at 60-120fps without DataStore/TCP lag.
+    var draftLayout by remember(activeLayout.id) { mutableStateOf(activeLayout) }
+    var isCanvasInteracting by remember { mutableStateOf(false) }
+    var hasPendingSave by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeLayout) {
+        if (!isCanvasInteracting && !hasPendingSave) {
+            draftLayout = activeLayout
+        }
+    }
+
+    LaunchedEffect(draftLayout, isCanvasInteracting, hasPendingSave) {
+        if (hasPendingSave && !isCanvasInteracting) {
+            delay(250L)
+            viewModel.saveLayout(draftLayout)
+            hasPendingSave = false
+        }
+    }
+
+    val latestDraft by rememberUpdatedState(draftLayout)
+    val latestPending by rememberUpdatedState(hasPendingSave)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (latestPending) {
+                viewModel.saveLayout(latestDraft)
+            }
+        }
+    }
+
     var selectedControlId by remember(activeLayout.id) {
         mutableStateOf(activeLayout.controls.firstOrNull()?.id)
     }
     var isPreviewMode by remember { mutableStateOf(false) }
-    var snapToGrid by remember { mutableStateOf(true) }
+    var snapToGrid by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
 
-    val selectedControl = activeLayout.controls.firstOrNull { it.id == selectedControlId }
+    val selectedControl = draftLayout.controls.firstOrNull { it.id == selectedControlId }
 
-    fun commitUpdate(updated: ControllerLayout) {
-        viewModel.saveLayout(updated)
+    fun updateDraft(updated: ControllerLayout, immediateSave: Boolean = false) {
+        draftLayout = updated
+        if (immediateSave) {
+            hasPendingSave = false
+            viewModel.saveLayout(updated)
+        } else {
+            hasPendingSave = true
+        }
     }
 
-    fun updateControl(control: ControlElement) {
-        val updatedControls = activeLayout.controls.map { if (it.id == control.id) control else it }
-        commitUpdate(activeLayout.copy(controls = updatedControls))
+    fun updateControl(control: ControlElement, immediateSave: Boolean = false) {
+        val updatedControls = draftLayout.controls.map { if (it.id == control.id) control else it }
+        updateDraft(draftLayout.copy(controls = updatedControls), immediateSave = immediateSave)
     }
+
+    fun flushPendingSaveNow() {
+        if (hasPendingSave) {
+            hasPendingSave = false
+            viewModel.saveLayout(draftLayout)
+        }
+    }
+
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(DrivePadColors.BgPrimary)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState, enabled = !isCanvasInteracting)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -137,7 +190,10 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                             onClick = {
                                 showAddMenu = false
                                 val created = createDefaultControl(type)
-                                commitUpdate(activeLayout.copy(controls = activeLayout.controls + created))
+                                updateDraft(
+                                    draftLayout.copy(controls = draftLayout.controls + created),
+                                    immediateSave = true
+                                )
                                 selectedControlId = created.id
                             }
                         )
@@ -147,7 +203,10 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
 
             FilterChip(
                 selected = isPreviewMode,
-                onClick = { isPreviewMode = !isPreviewMode },
+                onClick = {
+                    flushPendingSaveNow()
+                    isPreviewMode = !isPreviewMode
+                },
                 label = { Text(if (isPreviewMode) "Live Preview" else "Edit Mode") },
                 leadingIcon = { Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
@@ -159,20 +218,23 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
             )
 
             FilterChip(
-                selected = activeLayout.orientation == LayoutOrientation.LANDSCAPE,
+                selected = draftLayout.orientation == LayoutOrientation.LANDSCAPE,
                 onClick = {
-                    val next = if (activeLayout.orientation == LayoutOrientation.LANDSCAPE) {
+                    val next = if (draftLayout.orientation == LayoutOrientation.LANDSCAPE) {
                         LayoutOrientation.PORTRAIT
                     } else {
                         LayoutOrientation.LANDSCAPE
                     }
-                    commitUpdate(activeLayout.copy(orientation = next))
+                    updateDraft(draftLayout.copy(orientation = next), immediateSave = true)
                 },
-                label = { Text(activeLayout.orientation.label) }
+                label = { Text(draftLayout.orientation.label) }
             )
 
             Button(
-                onClick = { viewModel.launchGameplay(activeLayout.id) },
+                onClick = {
+                    flushPendingSaveNow()
+                    viewModel.launchGameplay(draftLayout.id)
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = DrivePadColors.AccentGreen)
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -182,7 +244,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
         }
 
         // Visual Canvas (Responsive Landscape/Portrait Aspect Preview)
-        val aspectRatio = if (activeLayout.orientation == LayoutOrientation.LANDSCAPE) 16f / 9f else 9f / 14f
+        val aspectRatio = if (draftLayout.orientation == LayoutOrientation.LANDSCAPE) 16f / 9f else 9f / 14f
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -192,7 +254,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
         ) {
             if (isPreviewMode) {
                 InteractiveControllerCanvas(
-                    layout = activeLayout,
+                    layout = draftLayout,
                     accumulator = viewModel.stateAccumulator,
                     gyroSensor = viewModel.gyroSensor,
                     haptics = viewModel.haptics,
@@ -201,11 +263,18 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                 )
             } else {
                 EditorDragCanvas(
-                    layout = activeLayout,
+                    layout = draftLayout,
                     selectedControlId = selectedControlId,
                     snapToGrid = snapToGrid,
+                    isInteracting = isCanvasInteracting,
+                    onInteractingChanged = { interacting ->
+                        isCanvasInteracting = interacting
+                        if (!interacting) {
+                            flushPendingSaveNow()
+                        }
+                    },
                     onSelectControl = { selectedControlId = it },
-                    onMoveControl = { moved -> updateControl(moved) }
+                    onUpdateControl = { updated -> updateControl(updated, immediateSave = false) }
                 )
             }
         }
@@ -225,8 +294,8 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                         color = DrivePadColors.AccentCyan
                     )
                     IconButton(onClick = {
-                        val remaining = activeLayout.controls.filterNot { it.id == selectedControl.id }
-                        commitUpdate(activeLayout.copy(controls = remaining))
+                        val remaining = draftLayout.controls.filterNot { it.id == selectedControl.id }
+                        updateDraft(draftLayout.copy(controls = remaining), immediateSave = true)
                         selectedControlId = remaining.firstOrNull()?.id
                     }) {
                         Icon(Icons.Rounded.Delete, contentDescription = "Delete Control", tint = DrivePadColors.AccentRed)
@@ -243,24 +312,50 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
 
                 Spacer(Modifier.height(8.dp))
 
-                EditorSlider("Width", selectedControl.width, 0.05f..0.55f) {
-                    updateControl(selectedControl.copy(width = it))
-                }
-                EditorSlider("Height", selectedControl.height, 0.06f..0.80f) {
-                    updateControl(selectedControl.copy(height = it))
-                }
-                EditorSlider("Rotation (${selectedControl.rotationDegrees.roundToInt()}°)", selectedControl.rotationDegrees, -180f..180f) {
-                    updateControl(selectedControl.copy(rotationDegrees = it))
-                }
-                EditorSlider("Opacity (${(selectedControl.opacity * 100).roundToInt()}%)", selectedControl.opacity, 0.25f..1.0f) {
-                    updateControl(selectedControl.copy(opacity = it))
-                }
-                EditorSlider("Corner Radius (${selectedControl.cornerRadiusDp.roundToInt()} dp)", selectedControl.cornerRadiusDp, 0f..64f) {
-                    updateControl(selectedControl.copy(cornerRadiusDp = it))
-                }
-                EditorSlider("Grid Spacing", activeLayout.gridSpacingNormalized, 0.01f..0.08f) {
-                    commitUpdate(activeLayout.copy(gridSpacingNormalized = it))
-                }
+                EditorSliderWithNudge(
+                    label = "Width (${(selectedControl.width * 100f).roundToInt()}%)",
+                    value = selectedControl.width,
+                    range = 0.05f..0.75f,
+                    step = 0.01f,
+                    onChange = { updateControl(selectedControl.copy(width = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
+                EditorSliderWithNudge(
+                    label = "Height (${(selectedControl.height * 100f).roundToInt()}%)",
+                    value = selectedControl.height,
+                    range = 0.06f..0.90f,
+                    step = 0.01f,
+                    onChange = { updateControl(selectedControl.copy(height = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
+                EditorSlider(
+                    label = "Rotation (${selectedControl.rotationDegrees.roundToInt()}°)",
+                    value = selectedControl.rotationDegrees,
+                    range = -180f..180f,
+                    onChange = { updateControl(selectedControl.copy(rotationDegrees = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
+                EditorSlider(
+                    label = "Opacity (${(selectedControl.opacity * 100).roundToInt()}%)",
+                    value = selectedControl.opacity,
+                    range = 0.25f..1.0f,
+                    onChange = { updateControl(selectedControl.copy(opacity = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
+                EditorSlider(
+                    label = "Corner Radius (${selectedControl.cornerRadiusDp.roundToInt()} dp)",
+                    value = selectedControl.cornerRadiusDp,
+                    range = 0f..64f,
+                    onChange = { updateControl(selectedControl.copy(cornerRadiusDp = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
+                EditorSlider(
+                    label = "Grid Spacing (${(draftLayout.gridSpacingNormalized * 100).roundToInt()}%)",
+                    value = draftLayout.gridSpacingNormalized,
+                    range = 0.01f..0.08f,
+                    onChange = { updateDraft(draftLayout.copy(gridSpacingNormalized = it)) },
+                    onFinish = { flushPendingSaveNow() }
+                )
 
                 Text("Accent Color", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
                 Spacer(Modifier.height(6.dp))
@@ -276,7 +371,9 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                                     color = if (selectedControl.accentColorHex == hex) Color.White else DrivePadColors.BorderSubtle,
                                     shape = CircleShape
                                 )
-                                .clickable { updateControl(selectedControl.copy(accentColorHex = hex)) }
+                                .clickable {
+                                    updateControl(selectedControl.copy(accentColorHex = hex), immediateSave = true)
+                                }
                         )
                     }
                 }
@@ -285,7 +382,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     Spacer(Modifier.height(10.dp))
                     ButtonBindingPicker(
                         selected = selectedControl.primaryButton,
-                        onSelected = { updateControl(selectedControl.copy(primaryButton = it)) }
+                        onSelected = { updateControl(selectedControl.copy(primaryButton = it), immediateSave = true) }
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -295,7 +392,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                         Text("Toggle Switch Mode (Indicators / Lights / Cruise)", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
                         Switch(
                             checked = selectedControl.toggleMode,
-                            onCheckedChange = { updateControl(selectedControl.copy(toggleMode = it)) }
+                            onCheckedChange = { updateControl(selectedControl.copy(toggleMode = it), immediateSave = true) }
                         )
                     }
                 }
@@ -304,7 +401,8 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     Spacer(Modifier.height(10.dp))
                     SteeringConfigEditor(
                         control = selectedControl,
-                        onUpdate = { updateControl(it) }
+                        onUpdate = { updated, immediate -> updateControl(updated, immediateSave = immediate) },
+                        onFinish = { flushPendingSaveNow() }
                     )
                 }
 
@@ -313,7 +411,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     AxisBindingPicker(
                         title = "Output Axis",
                         selected = selectedControl.axisY ?: selectedControl.axisX,
-                        onSelected = { updateControl(selectedControl.copy(axisY = it)) }
+                        onSelected = { updateControl(selectedControl.copy(axisY = it), immediateSave = true) }
                     )
                 }
             }
@@ -326,20 +424,29 @@ private fun EditorDragCanvas(
     layout: ControllerLayout,
     selectedControlId: String?,
     snapToGrid: Boolean,
+    isInteracting: Boolean,
+    onInteractingChanged: (Boolean) -> Unit,
     onSelectControl: (String) -> Unit,
-    onMoveControl: (ControlElement) -> Unit
+    onUpdateControl: (ControlElement) -> Unit
 ) {
     val density = LocalDensity.current
     val gridStep = layout.gridSpacingNormalized.coerceAtLeast(0.01f)
+    val selected = layout.controls.firstOrNull { it.id == selectedControlId }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(DrivePadColors.BgPrimary)
     ) {
-        val wPx = with(density) { maxWidth.toPx() }
-        val hPx = with(density) { maxHeight.toPx() }
+        val wPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val hPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
 
+        val currentSnap by rememberUpdatedState(snapToGrid)
+        val currentGridStep by rememberUpdatedState(gridStep)
+        val currentCanvasW by rememberUpdatedState(wPx)
+        val currentCanvasH by rememberUpdatedState(hPx)
+
+        // Background Grid + Center Alignment Guides
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cols = (1f / gridStep).toInt().coerceIn(4, 40)
             for (i in 1 until cols) {
@@ -351,51 +458,178 @@ private fun EditorDragCanvas(
                 val y = size.height * (j.toFloat() / rows)
                 drawLine(Color.White.copy(alpha = 0.05f), Offset(0f, y), Offset(size.width, y))
             }
+
+            if (isInteracting && selected != null) {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                if (abs(selected.x - 0.5f) < 0.015f) {
+                    drawLine(
+                        color = DrivePadColors.AccentCyan.copy(alpha = 0.55f),
+                        start = Offset(size.width / 2f, 0f),
+                        end = Offset(size.width / 2f, size.height),
+                        strokeWidth = 2f,
+                        pathEffect = dash
+                    )
+                }
+                if (abs(selected.y - 0.5f) < 0.015f) {
+                    drawLine(
+                        color = DrivePadColors.AccentCyan.copy(alpha = 0.55f),
+                        start = Offset(0f, size.height / 2f),
+                        end = Offset(size.width, size.height / 2f),
+                        strokeWidth = 2f,
+                        pathEffect = dash
+                    )
+                }
+            }
         }
 
+        // Control Items
         layout.controls.forEach { control ->
-            val cw = (control.width * wPx).coerceAtLeast(36f)
-            val ch = (control.height * hPx).coerceAtLeast(32f)
-            val left = (control.x * wPx - cw / 2f).roundToInt()
-            val top = (control.y * hPx - ch / 2f).roundToInt()
-            val isSelected = control.id == selectedControlId
+            key(control.id) {
+                val latestControl by rememberUpdatedState(control)
+                val cw = (control.width * wPx).coerceAtLeast(36f)
+                val ch = (control.height * hPx).coerceAtLeast(32f)
+                val left = (control.x * wPx - cw / 2f).roundToInt()
+                val top = (control.y * hPx - ch / 2f).roundToInt()
+                val isSelected = control.id == selectedControlId
 
+                val isRound = control.type == ControlType.STEERING_WHEEL || control.type == ControlType.ANALOG_STICK
+                val shape = if (isRound) CircleShape else RoundedCornerShape(control.cornerRadiusDp.dp)
+
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(left, top) }
+                        .size(with(density) { cw.toDp() }, with(density) { ch.toDp() })
+                        .rotate(control.rotationDegrees)
+                        .alpha(control.opacity)
+                        .clip(shape)
+                        .background(Color(control.colorHex))
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) DrivePadColors.AccentAmber else Color(control.accentColorHex).copy(alpha = 0.65f),
+                            shape = shape
+                        )
+                        .pointerInput(control.id) {
+                            detectTapGestures(onTap = { onSelectControl(latestControl.id) })
+                        }
+                        .pointerInput(control.id) {
+                            var rawX = 0f
+                            var rawY = 0f
+                            detectDragGestures(
+                                onDragStart = {
+                                    onInteractingChanged(true)
+                                    onSelectControl(latestControl.id)
+                                    rawX = latestControl.x
+                                    rawY = latestControl.y
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    rawX = (rawX + dragAmount.x / currentCanvasW).coerceIn(0.04f, 0.96f)
+                                    rawY = (rawY + dragAmount.y / currentCanvasH).coerceIn(0.05f, 0.95f)
+                                    val step = currentGridStep
+                                    val nx = if (currentSnap) ((rawX / step).roundToInt() * step).coerceIn(0.04f, 0.96f) else rawX
+                                    val ny = if (currentSnap) ((rawY / step).roundToInt() * step).coerceIn(0.05f, 0.95f) else rawY
+                                    onUpdateControl(latestControl.copy(x = nx, y = ny))
+                                },
+                                onDragEnd = { onInteractingChanged(false) },
+                                onDragCancel = { onInteractingChanged(false) }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = control.label,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DrivePadColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // Direct On-Canvas Resize Handles for the Selected Control (non-rotated bounding overlay)
+        if (selected != null) {
+            key("handles_${selected.id}") {
+                val latestSelected by rememberUpdatedState(selected)
+                val sw = (selected.width * wPx).coerceAtLeast(36f)
+                val sh = (selected.height * hPx).coerceAtLeast(32f)
+                val cxPx = selected.x * wPx
+                val cyPx = selected.y * hPx
+                val handleSizePx = with(density) { 22.dp.toPx() }
+
+                // Right-edge Width Resize Handle
+                ResizeHandle(
+                    keyId = "rw_${selected.id}",
+                    centerX = (cxPx + sw / 2f).roundToInt(),
+                    centerY = cyPx.roundToInt(),
+                    handleSizePx = handleSizePx,
+                    onStart = { onInteractingChanged(true) },
+                    onEnd = { onInteractingChanged(false) },
+                    onDelta = { dx, _ ->
+                        val cur = latestSelected
+                        val newW = (cur.width + dx / currentCanvasW).coerceIn(0.05f, 0.75f)
+                        val actualDw = newW - cur.width
+                        val newX = (cur.x + actualDw / 2f).coerceIn(0.04f, 0.96f)
+                        onUpdateControl(cur.copy(width = newW, x = newX))
+                    }
+                )
+
+                // Bottom-edge Height Resize Handle
+                ResizeHandle(
+                    keyId = "bh_${selected.id}",
+                    centerX = cxPx.roundToInt(),
+                    centerY = (cyPx + sh / 2f).roundToInt(),
+                    handleSizePx = handleSizePx,
+                    onStart = { onInteractingChanged(true) },
+                    onEnd = { onInteractingChanged(false) },
+                    onDelta = { _, dy ->
+                        val cur = latestSelected
+                        val newH = (cur.height + dy / currentCanvasH).coerceIn(0.06f, 0.90f)
+                        val actualDh = newH - cur.height
+                        val newY = (cur.y + actualDh / 2f).coerceIn(0.05f, 0.95f)
+                        onUpdateControl(cur.copy(height = newH, y = newY))
+                    }
+                )
+
+                // Bottom-Right Corner Resize Handle (Width + Height)
+                ResizeHandle(
+                    keyId = "br_${selected.id}",
+                    centerX = (cxPx + sw / 2f).roundToInt(),
+                    centerY = (cyPx + sh / 2f).roundToInt(),
+                    handleSizePx = handleSizePx,
+                    accent = DrivePadColors.AccentCyan,
+                    onStart = { onInteractingChanged(true) },
+                    onEnd = { onInteractingChanged(false) },
+                    onDelta = { dx, dy ->
+                        val cur = latestSelected
+                        val newW = (cur.width + dx / currentCanvasW).coerceIn(0.05f, 0.75f)
+                        val newH = (cur.height + dy / currentCanvasH).coerceIn(0.06f, 0.90f)
+                        val newX = (cur.x + (newW - cur.width) / 2f).coerceIn(0.04f, 0.96f)
+                        val newY = (cur.y + (newH - cur.height) / 2f).coerceIn(0.05f, 0.95f)
+                        onUpdateControl(cur.copy(width = newW, height = newH, x = newX, y = newY))
+                    }
+                )
+            }
+        }
+
+        // Live Coordinate / Size HUD while interacting
+        if (selected != null) {
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(left, top) }
-                    .size(with(density) { cw.toDp() }, with(density) { ch.toDp() })
-                    .rotate(control.rotationDegrees)
-                    .alpha(control.opacity)
-                    .clip(RoundedCornerShape(control.cornerRadiusDp.dp))
-                    .background(Color(control.colorHex))
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) DrivePadColors.AccentAmber else Color(control.accentColorHex).copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(control.cornerRadiusDp.dp)
-                    )
-                    .pointerInput(control.id, snapToGrid, gridStep, wPx, hPx) {
-                        detectDragGestures(
-                            onDragStart = { onSelectControl(control.id) },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                var nx = (control.x + dragAmount.x / wPx).coerceIn(0.05f, 0.95f)
-                                var ny = (control.y + dragAmount.y / hPx).coerceIn(0.06f, 0.94f)
-                                if (snapToGrid) {
-                                    nx = (nx / gridStep).roundToInt() * gridStep
-                                    ny = (ny / gridStep).roundToInt() * gridStep
-                                }
-                                onMoveControl(control.copy(x = nx, y = ny))
-                            }
-                        )
-                    }
-                    .clickable { onSelectControl(control.id) },
-                contentAlignment = Alignment.Center
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xCC0E1118))
+                    .border(1.dp, DrivePadColors.BorderSubtle, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = control.label,
+                    text = "${selected.label}  X:${(selected.x * 100).roundToInt()}% Y:${(selected.y * 100).roundToInt()}%  W:${(selected.width * 100).roundToInt()}% H:${(selected.height * 100).roundToInt()}%",
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DrivePadColors.TextPrimary
+                    color = DrivePadColors.AccentCyan,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -403,9 +637,50 @@ private fun EditorDragCanvas(
 }
 
 @Composable
+private fun ResizeHandle(
+    keyId: String,
+    centerX: Int,
+    centerY: Int,
+    handleSizePx: Float,
+    accent: Color = DrivePadColors.AccentAmber,
+    onStart: () -> Unit,
+    onEnd: () -> Unit,
+    onDelta: (dx: Float, dy: Float) -> Unit
+) {
+    val latestOnDelta by rememberUpdatedState(onDelta)
+    val half = (handleSizePx / 2f).roundToInt()
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(centerX - half, centerY - half) }
+            .size(22.dp)
+            .pointerInput(keyId) {
+                detectDragGestures(
+                    onDragStart = { onStart() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        latestOnDelta(dragAmount.x, dragAmount.y)
+                    },
+                    onDragEnd = { onEnd() },
+                    onDragCancel = { onEnd() }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(accent)
+                .border(1.5.dp, Color(0xFF0E1118), CircleShape)
+        )
+    }
+}
+
+@Composable
 private fun SteeringConfigEditor(
     control: ControlElement,
-    onUpdate: (ControlElement) -> Unit
+    onUpdate: (ControlElement, immediate: Boolean) -> Unit,
+    onFinish: () -> Unit
 ) {
     val cfg = control.steeringConfig
     Text("Steering Wheel Tuning", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DrivePadColors.AccentAmber)
@@ -414,27 +689,30 @@ private fun SteeringConfigEditor(
         SteeringMode.entries.forEach { mode ->
             FilterChip(
                 selected = cfg.mode == mode,
-                onClick = { onUpdate(control.copy(steeringConfig = cfg.copy(mode = mode))) },
+                onClick = { onUpdate(control.copy(steeringConfig = cfg.copy(mode = mode)), true) },
                 label = { Text(mode.label) }
             )
         }
     }
 
-    EditorSlider("Max Rotation: ${cfg.maxRotationDegrees.roundToInt()}°", cfg.maxRotationDegrees, 90f..900f) {
-        onUpdate(control.copy(steeringConfig = cfg.copy(maxRotationDegrees = it)))
-    }
-    EditorSlider("Sensitivity: ${String.format("%.2f", cfg.sensitivity)}", cfg.sensitivity, 0.4f..2.5f) {
-        onUpdate(control.copy(steeringConfig = cfg.copy(sensitivity = it)))
-    }
-    EditorSlider("Dead Zone: ${String.format("%.2f", cfg.deadZone)}", cfg.deadZone, 0f..0.2f) {
-        onUpdate(control.copy(steeringConfig = cfg.copy(deadZone = it)))
-    }
+    EditorSlider("Max Rotation: ${cfg.maxRotationDegrees.roundToInt()}°", cfg.maxRotationDegrees, 90f..900f,
+        onChange = { onUpdate(control.copy(steeringConfig = cfg.copy(maxRotationDegrees = it)), false) },
+        onFinish = onFinish
+    )
+    EditorSlider("Sensitivity: ${String.format("%.2f", cfg.sensitivity)}", cfg.sensitivity, 0.4f..2.5f,
+        onChange = { onUpdate(control.copy(steeringConfig = cfg.copy(sensitivity = it)), false) },
+        onFinish = onFinish
+    )
+    EditorSlider("Dead Zone: ${String.format("%.2f", cfg.deadZone)}", cfg.deadZone, 0f..0.2f,
+        onChange = { onUpdate(control.copy(steeringConfig = cfg.copy(deadZone = it)), false) },
+        onFinish = onFinish
+    )
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ResponseCurve.entries.forEach { curve ->
             FilterChip(
                 selected = cfg.responseCurve == curve,
-                onClick = { onUpdate(control.copy(steeringConfig = cfg.copy(responseCurve = curve))) },
+                onClick = { onUpdate(control.copy(steeringConfig = cfg.copy(responseCurve = curve)), true) },
                 label = { Text(curve.label, fontSize = 11.sp) }
             )
         }
@@ -448,14 +726,15 @@ private fun SteeringConfigEditor(
         Text("Return-to-Center", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
         Switch(
             checked = cfg.returnToCenterEnabled,
-            onCheckedChange = { onUpdate(control.copy(steeringConfig = cfg.copy(returnToCenterEnabled = it))) }
+            onCheckedChange = { onUpdate(control.copy(steeringConfig = cfg.copy(returnToCenterEnabled = it)), true) }
         )
     }
 
     if (cfg.returnToCenterEnabled) {
-        EditorSlider("Centering Speed: ${String.format("%.1f", cfg.returnToCenterSpeed)}", cfg.returnToCenterSpeed, 0.8f..6.0f) {
-            onUpdate(control.copy(steeringConfig = cfg.copy(returnToCenterSpeed = it)))
-        }
+        EditorSlider("Centering Speed: ${String.format("%.1f", cfg.returnToCenterSpeed)}", cfg.returnToCenterSpeed, 0.8f..6.0f,
+            onChange = { onUpdate(control.copy(steeringConfig = cfg.copy(returnToCenterSpeed = it)), false) },
+            onFinish = onFinish
+        )
     }
 
     Row(
@@ -466,7 +745,7 @@ private fun SteeringConfigEditor(
         Text("Gyroscope Steering", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
         Switch(
             checked = cfg.gyroSteeringEnabled,
-            onCheckedChange = { onUpdate(control.copy(steeringConfig = cfg.copy(gyroSteeringEnabled = it))) }
+            onCheckedChange = { onUpdate(control.copy(steeringConfig = cfg.copy(gyroSteeringEnabled = it)), true) }
         )
     }
 }
@@ -514,10 +793,69 @@ private fun AxisBindingPicker(title: String, selected: DrivePadAxis?, onSelected
 }
 
 @Composable
-private fun EditorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun EditorSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    onFinish: () -> Unit = {}
+) {
     Column {
         Text(label, fontSize = 12.sp, color = DrivePadColors.TextSecondary)
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range)
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            onValueChangeFinished = onFinish,
+            valueRange = range
+        )
+    }
+}
+
+@Composable
+private fun EditorSliderWithNudge(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    step: Float,
+    onChange: (Float) -> Unit,
+    onFinish: () -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        onChange((value - step).coerceIn(range.start, range.endInclusive))
+                        onFinish()
+                    },
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) {
+                    Text("-", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        onChange((value + step).coerceIn(range.start, range.endInclusive))
+                        onFinish()
+                    },
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) {
+                    Text("+", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            onValueChangeFinished = onFinish,
+            valueRange = range
+        )
     }
 }
 
