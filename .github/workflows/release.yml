@@ -146,18 +146,17 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [version, build-windows, build-macos, build-android]
-    if: ${{ always() && needs.version.result == 'success' && needs.build-windows.result == 'success' && needs.build-android.result == 'success' }}
+    needs: [version, build-windows, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Collect Built Release Assets
+      - name: Collect Windows & Android Release Assets
         shell: bash
         run: |
           mkdir -p release_assets
-          find artifacts -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.dmg" -o -name "*.apk" \) -exec cp {} release_assets/ \;
+          find artifacts -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.apk" \) -exec cp {} release_assets/ \;
           ls -lh release_assets/
       - name: Create Versioned GitHub Release
         uses: softprops/action-gh-release@v2
@@ -169,3 +168,22 @@ jobs:
           make_latest: "true"
           generate_release_notes: true
           files: release_assets/*
+
+  attach-macos-dmg:
+    name: Attach macOS DMG to Release
+    needs: [version, build-macos, publish-release]
+    if: ${{ needs.build-macos.result == 'success' && needs.publish-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: release_macos
+      - name: Upload macOS DMG to Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ needs.version.outputs.release_tag }}
+          make_latest: "true"
+          files: release_macos/*.dmg
