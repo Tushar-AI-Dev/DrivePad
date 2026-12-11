@@ -51,27 +51,48 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Test & Publish Windows Single-File EXE
+      - name: Test & Publish Windows Portable + Single-File EXE
         working-directory: windows
         shell: pwsh
         run: |
           $appVer = "${{ needs.version.outputs.app_version }}"
           $winVer = "${{ needs.version.outputs.win_file_version }}"
           dotnet test DrivePadWin.sln -c Release
+
+          # 1. Portable self-contained folder (fastest startup, zero temp-folder extraction)
+          dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=false `
+            -p:Version="$appVer" `
+            -p:FileVersion="$winVer" `
+            -p:AssemblyVersion="$winVer" `
+            -o dist/portable
+
+          Copy-Item "Scripts/install_vigembus.ps1" "dist/portable/install_vigembus.ps1"
+          & "dist/portable/DrivePadCompanion.exe" --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Portable EXE smoke test failed with exit code $LASTEXITCODE" }
+
+          Compress-Archive -Path "dist/portable/*" -DestinationPath "dist/DrivePadCompanion-v$appVer-win-x64.zip" -Force
+
+          # 2. Standalone single-file EXE (uncompressed for reliable extraction across antivirus/Windows builds)
           dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj `
             -c Release `
             -r win-x64 `
             --self-contained true `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true `
+            -p:IncludeAllContentForSelfExtract=true `
             -p:Version="$appVer" `
             -p:FileVersion="$winVer" `
             -p:AssemblyVersion="$winVer" `
-            -o dist
+            -o dist/single
 
-          Copy-Item "dist/DrivePadCompanion.exe" "dist/DrivePadCompanion-v$appVer-win-x64.exe"
-          Compress-Archive -Path "dist/DrivePadCompanion.exe", "Scripts/install_vigembus.ps1" -DestinationPath "dist/DrivePadCompanion-v$appVer-win-x64.zip" -Force
+          & "dist/single/DrivePadCompanion.exe" --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Single-file EXE smoke test failed with exit code $LASTEXITCODE" }
+
+          Copy-Item "dist/single/DrivePadCompanion.exe" "dist/DrivePadCompanion-v$appVer-win-x64.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows

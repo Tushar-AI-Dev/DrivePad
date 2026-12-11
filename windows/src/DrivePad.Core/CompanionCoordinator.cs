@@ -146,14 +146,14 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             AppendLog($"Network error: {ex.Message}");
         }
 
-        await ConnectSelectedBackendAsync().ConfigureAwait(false);
+        await ConnectSelectedBackendAsync();
         RefreshSystemControllers();
     }
 
     public async Task StopServicesAsync()
     {
         StopServicesInternal();
-        await ActiveBackend.DisconnectAsync().ConfigureAwait(false);
+        await ActiveBackend.DisconnectAsync();
         _dispatchToUi(() => BackendStatus = ActiveBackend.GetStatus());
         AppendLog("Companion services stopped");
     }
@@ -161,18 +161,18 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     public async Task SelectBackendAsync(string backendId)
     {
         if (Settings.SelectedBackendId == backendId) return;
-        await ActiveBackend.DisconnectAsync().ConfigureAwait(false);
+        await ActiveBackend.DisconnectAsync();
         Settings.SelectedBackendId = backendId;
         SaveSettings();
         OnPropertyChanged(nameof(ActiveBackend));
-        await ConnectSelectedBackendAsync().ConfigureAwait(false);
+        await ConnectSelectedBackendAsync();
         RefreshSystemControllers();
     }
 
     public async Task ConnectSelectedBackendAsync()
     {
         IControllerBackend backend = ActiveBackend;
-        await backend.ConnectAsync().ConfigureAwait(false);
+        await backend.ConnectAsync();
         BackendStatus status = backend.GetStatus();
 
         if (backend.Id == "vigem_xbox360" && status is BackendStatus.Unavailable)
@@ -182,7 +182,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             SaveSettings();
             OnPropertyChanged(nameof(ActiveBackend));
             backend = ActiveBackend;
-            await backend.ConnectAsync().ConfigureAwait(false);
+            await backend.ConnectAsync();
             status = backend.GetStatus();
         }
 
@@ -500,7 +500,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        _dispatchToUi(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)));
 
     public void Dispose()
     {

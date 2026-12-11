@@ -112,7 +112,7 @@ public static partial class WindowsControllerProbe
             {
                 rc = XInputGetState14(slot, ref state);
             }
-            catch (DllNotFoundException)
+            catch (Exception)
             {
                 try { rc = XInputGetState910(slot, ref state); }
                 catch { break; }

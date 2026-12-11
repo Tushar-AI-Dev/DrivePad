@@ -20,7 +20,7 @@ jobs:
         working-directory: windows
         run: dotnet test DrivePadWin.sln -c Release
 
-      - name: Publish Windows Companion
+      - name: Publish & Smoke-Test Windows Companion
         working-directory: windows
         run: |
           dotnet publish src/DrivePad.WinApp/DrivePad.WinApp.csproj `
@@ -29,8 +29,9 @@ jobs:
             --self-contained true `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true `
+            -p:IncludeAllContentForSelfExtract=true `
             -o dist
+          .\dist\DrivePadCompanion.exe --smoke-test
 
   macos:
     name: macOS Companion (Swift 6)

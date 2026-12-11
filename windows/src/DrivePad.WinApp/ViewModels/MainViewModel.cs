@@ -149,6 +149,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private static readonly Brush RedBrush = new SolidColorBrush(Color.FromRgb(245, 77, 87));
     private static readonly Brush MutedBrush = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
 
+    private readonly Dispatcher _dispatcher;
     public CompanionCoordinator Coordinator { get; }
 
     private CompanionTab _selectedTab = CompanionTab.Dashboard;
@@ -198,6 +199,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public MainViewModel(Dispatcher dispatcher)
     {
+        _dispatcher = dispatcher;
         Coordinator = new CompanionCoordinator(uiDispatcher: action =>
         {
             if (dispatcher.CheckAccess()) action();
@@ -209,7 +211,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ButtonChannels.Add(new ButtonChannelItem(btn));
         }
 
-        Coordinator.PropertyChanged += (_, args) => OnCoordinatorChanged(args.PropertyName);
+        Coordinator.PropertyChanged += (_, args) =>
+        {
+            if (_dispatcher.CheckAccess()) OnCoordinatorChanged(args.PropertyName);
+            else _dispatcher.BeginInvoke(() => OnCoordinatorChanged(args.PropertyName));
+        };
         Coordinator.ConnectedDevices.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(OnlineDevicesSummary));
@@ -300,10 +306,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task InitializeAsync()
     {
-        if (!Coordinator.IsServerRunning)
+        try
         {
-            await Coordinator.StartServicesAsync();
-            RebuildBackendCards();
+            if (!Coordinator.IsServerRunning)
+            {
+                await Coordinator.StartServicesAsync();
+                RebuildBackendCards();
+            }
+        }
+        catch (Exception ex)
+        {
+            OnPropertyChanged(nameof(ErrorBannerVisibility));
+            OnPropertyChanged(nameof(ErrorBannerText));
+            System.Diagnostics.Debug.WriteLine($"DrivePad init failed: {ex}");
         }
     }
 

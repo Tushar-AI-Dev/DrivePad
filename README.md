@@ -12,7 +12,7 @@ Download the latest pre-built binaries directly from [**GitHub Releases (Latest)
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| **Windows (x64)** | `DrivePadCompanion-v*-win-x64.exe` (or `.zip` with ViGEmBus installer) | Self-contained Windows 10/11 app (no .NET runtime required) |
+| **Windows (x64)** | `DrivePadCompanion-v*-win-x64.zip` *(Recommended)* or `DrivePadCompanion-v*-win-x64.exe` | Self-contained Windows 10/11 app (no .NET runtime required). Unzip `.zip` and run `DrivePadCompanion.exe` for instant startup. |
 | **macOS (15+)** | `DrivePadCompanion-v*-macOS.dmg` | Universal `.app` bundle inside DMG |
 | **Android (8.0+)** | `DrivePad-v*-android.apk` | Ready-to-install APK |
 
