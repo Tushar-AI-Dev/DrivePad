@@ -38,7 +38,7 @@ public partial class App : Application
         ReportFatalError("UI Error", e.Exception);
         if (_smokeTestMode)
         {
-            Shutdown(1);
+            Environment.Exit(1);
         }
     }
 

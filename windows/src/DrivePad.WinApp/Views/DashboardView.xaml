@@ -148,19 +148,19 @@
                                     <TextBlock Text="Accelerator" FontSize="12" />
                                     <TextBlock Text="{Binding AcceleratorText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                                 </DockPanel>
-                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding AcceleratorValue}" Height="8" Foreground="{StaticResource AccentGreenBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding AcceleratorValue, Mode=OneWay}" Height="8" Foreground="{StaticResource AccentGreenBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
 
                                 <DockPanel Margin="0,0,0,2">
                                     <TextBlock Text="Brake" FontSize="12" />
                                     <TextBlock Text="{Binding BrakeText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentRedBrush}" HorizontalAlignment="Right" />
                                 </DockPanel>
-                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BrakeValue}" Height="8" Foreground="{StaticResource AccentRedBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BrakeValue, Mode=OneWay}" Height="8" Foreground="{StaticResource AccentRedBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,8" />
 
                                 <DockPanel Margin="0,0,0,2">
                                     <TextBlock Text="Left Stick X" FontSize="12" />
                                     <TextBlock Text="{Binding LeftStickXNormText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </DockPanel>
-                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding LeftStickXNorm}" Height="8" Foreground="{StaticResource AccentCyanBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,10" />
+                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding LeftStickXNorm, Mode=OneWay}" Height="8" Foreground="{StaticResource AccentCyanBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,10" />
 
                                 <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Full Input Monitor"
                                         Command="{Binding NavigateTabCommand}" CommandParameter="Monitor" HorizontalAlignment="Left" />

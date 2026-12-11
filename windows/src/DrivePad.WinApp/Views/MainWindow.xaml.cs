@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using DrivePad.WinApp.ViewModels;
 
 namespace DrivePad.WinApp.Views;
@@ -26,7 +27,7 @@ public partial class MainWindow : Window
         if (_smokeTestMode)
         {
             ShowInTaskbar = false;
-            WindowState = WindowState.Minimized;
+            Opacity = 0;
         }
 
         Loaded += OnWindowLoaded;
@@ -53,7 +54,11 @@ public partial class MainWindow : Window
             await _viewModel.InitializeAsync();
             if (_smokeTestMode)
             {
-                await Task.Delay(300);
+                foreach (CompanionTab tab in Enum.GetValues<CompanionTab>())
+                {
+                    _viewModel.SelectedTab = tab;
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                }
                 Close();
                 Application.Current.Shutdown(0);
             }

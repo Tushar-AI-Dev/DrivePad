@@ -65,25 +65,25 @@
                             <TextBlock Text="Accelerator" FontSize="12" FontWeight="Medium" />
                             <TextBlock Text="{Binding AcceleratorText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                         </DockPanel>
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding AcceleratorValue}" Height="10" Foreground="{StaticResource AccentGreenBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding AcceleratorValue, Mode=OneWay}" Height="10" Foreground="{StaticResource AccentGreenBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
 
                         <DockPanel Margin="0,0,0,3">
                             <TextBlock Text="Brake" FontSize="12" FontWeight="Medium" />
                             <TextBlock Text="{Binding BrakeText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentRedBrush}" HorizontalAlignment="Right" />
                         </DockPanel>
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding BrakeValue}" Height="10" Foreground="{StaticResource AccentRedBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding BrakeValue, Mode=OneWay}" Height="10" Foreground="{StaticResource AccentRedBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
 
                         <DockPanel Margin="0,0,0,3">
                             <TextBlock Text="Left Trigger (LT)" FontSize="12" FontWeight="Medium" />
                             <TextBlock Text="{Binding LeftTriggerText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
                         </DockPanel>
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding LeftTriggerValue}" Height="10" Foreground="{StaticResource AccentAmberBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding LeftTriggerValue, Mode=OneWay}" Height="10" Foreground="{StaticResource AccentAmberBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" Margin="0,0,0,12" />
 
                         <DockPanel Margin="0,0,0,3">
                             <TextBlock Text="Right Trigger (RT)" FontSize="12" FontWeight="Medium" />
                             <TextBlock Text="{Binding RightTriggerText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                         </DockPanel>
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding RightTriggerValue}" Height="10" Foreground="{StaticResource AccentCyanBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" />
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding RightTriggerValue, Mode=OneWay}" Height="10" Foreground="{StaticResource AccentCyanBrush}" Background="{StaticResource BgElevatedBrush}" BorderThickness="0" />
                     </StackPanel>
                 </Border>
             </Grid>
