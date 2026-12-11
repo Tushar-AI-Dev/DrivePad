@@ -104,6 +104,7 @@ jobs:
     name: Build & Test macOS (.dmg)
     needs: version
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Test & Package macOS DMG
@@ -146,11 +147,18 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [version, build-windows, build-macos, build-android]
+    if: ${{ always() && needs.version.result == 'success' && needs.build-windows.result == 'success' && needs.build-android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Collect Built Release Assets
+        shell: bash
+        run: |
+          mkdir -p release_assets
+          find artifacts -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.dmg" -o -name "*.apk" \) -exec cp {} release_assets/ \;
+          ls -lh release_assets/
       - name: Create Versioned GitHub Release
         uses: softprops/action-gh-release@v2
         env:
@@ -160,8 +168,4 @@ jobs:
           name: DrivePad ${{ needs.version.outputs.release_tag }}
           make_latest: "true"
           generate_release_notes: true
-          files: |
-            artifacts/release-windows/DrivePadCompanion-v*-win-x64.exe
-            artifacts/release-windows/DrivePadCompanion-v*-win-x64.zip
-            artifacts/release-macos/DrivePadCompanion-v*-macOS.dmg
-            artifacts/release-android/DrivePad-v*-android.apk
+          files: release_assets/*
