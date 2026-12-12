@@ -13,6 +13,7 @@ namespace DrivePad.Core.Networking;
 public sealed class UdpInputReceiver : IDisposable
 {
     public event Action<ControllerState, NetworkDiagnostics>? StateUpdated;
+    public event Action<string>? FirstPacketReceived;
 
     private readonly object _gate = new();
     private UdpClient? _udpClient;
@@ -56,7 +57,7 @@ public sealed class UdpInputReceiver : IDisposable
         Stop();
 
         var client = new UdpClient();
-        client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        client.Client.ExclusiveAddressUse = true;
         client.Client.Bind(new IPEndPoint(IPAddress.Any, port));
 
         lock (_gate)
@@ -91,7 +92,7 @@ public sealed class UdpInputReceiver : IDisposable
     /// <summary>
     /// Directly ingests raw 48-byte UDP packet bytes (used by network loop, synthetic test pulses, and unit tests).
     /// </summary>
-    public void IngestPacketData(ReadOnlySpan<byte> data)
+    public void IngestPacketData(ReadOnlySpan<byte> data, string? remoteEndpoint = null)
     {
         long nowTicks = Stopwatch.GetTimestamp();
         DateTimeOffset nowDate = DateTimeOffset.UtcNow;
@@ -101,6 +102,7 @@ public sealed class UdpInputReceiver : IDisposable
             DrivePadInputPacket packet = DrivePadPacketCodec.Decode(data);
             ControllerState? emittedState = null;
             NetworkDiagnostics? emittedDiag = null;
+            bool isFirstEver = false;
 
             lock (_gate)
             {
@@ -126,6 +128,7 @@ public sealed class UdpInputReceiver : IDisposable
                 else
                 {
                     _hasReceivedFirstPacket = true;
+                    isFirstEver = remoteEndpoint is not null;
                 }
 
                 _lastSequence = packet.Sequence;
@@ -162,6 +165,10 @@ public sealed class UdpInputReceiver : IDisposable
                 emittedDiag = _diagnostics.Clone();
             }
 
+            if (isFirstEver && remoteEndpoint is not null)
+            {
+                FirstPacketReceived?.Invoke(remoteEndpoint);
+            }
             if (emittedState is not null && emittedDiag is not null)
             {
                 StateUpdated?.Invoke(emittedState, emittedDiag);
@@ -228,7 +235,10 @@ public sealed class UdpInputReceiver : IDisposable
                 UdpReceiveResult result = await client.ReceiveAsync(token).ConfigureAwait(false);
                 if (result.Buffer.Length > 0)
                 {
-                    IngestPacketData(result.Buffer);
+                    string sender = result.RemoteEndPoint.Address.IsIPv4MappedToIPv6
+                        ? result.RemoteEndPoint.Address.MapToIPv4().ToString()
+                        : result.RemoteEndPoint.Address.ToString();
+                    IngestPacketData(result.Buffer, $"{sender}:{result.RemoteEndPoint.Port}");
                 }
             }
             catch (OperationCanceledException)

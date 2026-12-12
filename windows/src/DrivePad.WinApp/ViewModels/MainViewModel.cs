@@ -196,6 +196,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand NavigateTabCommand { get; }
     public ICommand OpenViGEmDownloadCommand { get; }
     public ICommand CopyFirewallCommand { get; }
+    public ICommand AllowFirewallCommand { get; }
 
     public MainViewModel(Dispatcher dispatcher)
     {
@@ -287,17 +288,51 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         });
         CopyFirewallCommand = new RelayCommand(() =>
         {
-            string cmd = $"netsh advfirewall firewall add rule name=\"DrivePad Companion\" dir=in action=allow protocol=UDP localport={Coordinator.Settings.UdpPort},{Coordinator.Settings.DiscoveryPort} && netsh advfirewall firewall add rule name=\"DrivePad Companion TCP\" dir=in action=allow protocol=TCP localport={Coordinator.Settings.TcpPort}";
+            string cmd = $"netsh advfirewall firewall add rule name=\"DrivePad Companion UDP\" dir=in action=allow protocol=UDP localport={Coordinator.Settings.UdpPort},{Coordinator.Settings.DiscoveryPort} profile=any && netsh advfirewall firewall add rule name=\"DrivePad Companion TCP\" dir=in action=allow protocol=TCP localport={Coordinator.Settings.TcpPort} profile=any";
             try
             {
                 Clipboard.SetText(cmd);
                 MessageBox.Show(
-                    "Copied Windows Firewall rule commands to clipboard.\nRun them in an Administrator Command Prompt / PowerShell if Android cannot discover this PC.",
+                    "Copied Windows Firewall rule commands to clipboard.\nRun them in an Administrator Command Prompt / PowerShell if Android cannot connect or shows 0 Hz.",
                     "DrivePad Firewall Helper",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
             catch { }
+        });
+
+        AllowFirewallCommand = new RelayCommand(() =>
+        {
+            ushort udpPort = Coordinator.Settings.UdpPort;
+            ushort discPort = Coordinator.Settings.DiscoveryPort;
+            ushort tcpPort = Coordinator.Settings.TcpPort;
+            string args = $"/c \"netsh advfirewall firewall delete rule name=\\\"DrivePad Companion UDP\\\" >nul 2>&1 & netsh advfirewall firewall add rule name=\\\"DrivePad Companion UDP\\\" dir=in action=allow protocol=UDP localport={udpPort},{discPort} profile=any & netsh advfirewall firewall delete rule name=\\\"DrivePad Companion TCP\\\" >nul 2>&1 & netsh advfirewall firewall add rule name=\\\"DrivePad Companion TCP\\\" dir=in action=allow protocol=TCP localport={tcpPort} profile=any\"";
+            try
+            {
+                using var proc = Process.Start(new ProcessStartInfo("cmd.exe", args)
+                {
+                    Verb = "runas",
+                    UseShellExecute = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+                proc?.WaitForExit(10000);
+                if (proc?.ExitCode == 0)
+                {
+                    MessageBox.Show(
+                        $"Windows Firewall rules added for UDP {udpPort}, {discPort} and TCP {tcpPort} (Private & Public networks).",
+                        "DrivePad Firewall Configured",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+            }
+            catch (Win32Exception)
+            {
+                // User cancelled UAC prompt
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not configure firewall automatically:\n{ex.Message}", "DrivePad Firewall", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         });
 
         RebuildBackendCards();

@@ -61,7 +61,7 @@ public sealed class TcpControlServer : IDisposable
         Stop();
 
         var listener = new TcpListener(IPAddress.Any, port);
-        listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        listener.Server.ExclusiveAddressUse = true;
         listener.Start();
 
         _listener = listener;

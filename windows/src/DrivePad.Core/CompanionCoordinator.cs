@@ -332,6 +332,11 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             });
         };
 
+        _udpReceiver.FirstPacketReceived += sender =>
+        {
+            AppendLog($"Receiving live UDP input stream from {sender}");
+        };
+
         _tcpServer.EventRaised += evt =>
         {
             _dispatchToUi(() => HandleControlEvent(evt));

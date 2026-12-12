@@ -105,7 +105,10 @@
                         <TextBlock Text="{Binding PortsSummary}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,8" />
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Left" Text="{Binding PairingPinDisplay}" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Command="{Binding RegeneratePinCommand}" Padding="10,4" HorizontalAlignment="Right" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Allow Firewall" Command="{Binding AllowFirewallCommand}" Padding="9,4" Margin="0,0,6,0" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Command="{Binding RegeneratePinCommand}" Padding="10,4" />
+                            </StackPanel>
                         </DockPanel>
                     </StackPanel>
                 </Border>

@@ -1,3 +1,7 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using DrivePad.Core.Models;
 using DrivePad.Core.Networking;
@@ -177,5 +181,81 @@ public sealed class DrivePadTests
         Assert.Equal(32, ets2.ButtonRules.Count);
         Assert.Equal(6, std.AxisRules.Count);
         Assert.Equal(32, std.ButtonRules.Count);
+    }
+
+    [Fact]
+    public async Task EndToEndLocalhostTcpPairingAndUdpInputFlow()
+    {
+        const ushort testTcpPort = 49802;
+        const ushort testUdpPort = 49800;
+
+        using var tcpServer = new TcpControlServer();
+        using var udpReceiver = new UdpInputReceiver();
+        ConnectedAndroidDevice? pairedDevice = null;
+        var pairedTcs = new TaskCompletionSource<ConnectedAndroidDevice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var udpTcs = new TaskCompletionSource<ControllerState>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        tcpServer.UpdateConfiguration(testUdpPort, requirePin: true, pairingPin: "482910");
+        tcpServer.EventRaised += evt =>
+        {
+            if (evt is ControlServerEvent.DevicePaired p)
+            {
+                pairedDevice = p.Device;
+                pairedTcs.TrySetResult(p.Device);
+            }
+        };
+        udpReceiver.StateUpdated += (state, _) =>
+        {
+            if (!state.IsNeutralized && state.Steering < -0.5f)
+            {
+                udpTcs.TrySetResult(state);
+            }
+        };
+
+        tcpServer.Start(testTcpPort);
+        udpReceiver.Start(testUdpPort);
+
+        using var tcpClient = new TcpClient();
+        await tcpClient.ConnectAsync(IPAddress.Loopback, testTcpPort);
+        NetworkStream stream = tcpClient.GetStream();
+
+        string pairJson = """{"type":"pair_request","deviceId":"android-1","deviceName":"Pixel Test","deviceModel":"Pixel","osVersion":"Android 15","pin":"482910"}""";
+        byte[] jsonBytes = Encoding.UTF8.GetBytes(pairJson);
+        var frame = new byte[4 + jsonBytes.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(0, 4), (uint)jsonBytes.Length);
+        jsonBytes.CopyTo(frame, 4);
+        await stream.WriteAsync(frame);
+        await stream.FlushAsync();
+
+        var lenBuf = new byte[4];
+        await stream.ReadExactlyAsync(lenBuf);
+        uint respLen = BinaryPrimitives.ReadUInt32BigEndian(lenBuf);
+        var respBuf = new byte[respLen];
+        await stream.ReadExactlyAsync(respBuf);
+        var respMsg = ControlFrameCodec.DeserializeJson(respBuf) as ControlMessage.PairResponse;
+
+        Assert.NotNull(respMsg);
+        Assert.True(respMsg!.Payload.Accepted);
+        Assert.Equal(testUdpPort, respMsg.Payload.UdpPort);
+
+        ConnectedAndroidDevice device = await pairedTcs.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal("android-1", device.DeviceId);
+        Assert.NotNull(pairedDevice);
+
+        using var udpSender = new UdpClient();
+        byte[] pkt = DrivePadPacketCodec.Encode(new DrivePadInputPacket(
+            Flags: PacketFlags.SteeringActive,
+            SessionId: respMsg.Payload.SessionId,
+            Sequence: 1,
+            TimestampMicros: 12345,
+            Buttons: DrivePadButton.Horn.BitMask(),
+            Steering: -0.75f,
+            Accelerator: 0.90f));
+        await udpSender.SendAsync(pkt, pkt.Length, new IPEndPoint(IPAddress.Loopback, testUdpPort));
+
+        ControllerState received = await udpTcs.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(-0.75f, received.Steering, 3);
+        Assert.Equal(0.90f, received.Accelerator, 3);
+        Assert.True(received.IsPressed(DrivePadButton.Horn));
     }
 }

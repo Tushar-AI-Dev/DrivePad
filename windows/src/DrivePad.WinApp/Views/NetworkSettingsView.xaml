@@ -10,6 +10,7 @@
                                FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource AmberButtonStyle}" Content="Allow Windows Firewall" Command="{Binding AllowFirewallCommand}" Margin="0,0,10,0" />
                     <Button Style="{StaticResource SecondaryButtonStyle}" Content="Copy Firewall Rule" Command="{Binding CopyFirewallCommand}" Margin="0,0,10,0" />
                     <Button Style="{StaticResource PrimaryButtonStyle}" Content="Apply &amp; Restart Server" Command="{Binding ApplyNetworkSettingsCommand}" />
                 </StackPanel>

@@ -22,7 +22,11 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="{Binding PairingPinDisplay}" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" />
+                    <TextBlock Text="{Binding PairingPinDisplay}" FontFamily="Consolas" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,10" />
+                    <TextBlock Text="Tip: Make sure Android shows THIS PC's name &amp; IP above (not another Mac/PC on Wi-Fi), and click 'Allow Firewall' if Packet Rate stays 0 Hz."
+                               FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Allow Windows Firewall (UDP 47800/47801 &amp; TCP 47802)"
+                            Command="{Binding AllowFirewallCommand}" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
 
