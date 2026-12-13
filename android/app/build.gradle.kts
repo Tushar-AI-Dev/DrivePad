@@ -27,12 +27,28 @@ android {
                 storePassword = "drivepad123"
                 keyAlias = "drivepad"
                 keyPassword = "drivepad123"
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+        create("release") {
+            val keystore = file("drivepad-signing.jks")
+            if (keystore.exists()) {
+                storeFile = keystore
+                storePassword = "drivepad123"
+                keyAlias = "drivepad"
+                keyPassword = "drivepad123"
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
