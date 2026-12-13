@@ -195,6 +195,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand DisconnectDeviceCommand { get; }
     public ICommand NavigateTabCommand { get; }
     public ICommand OpenViGEmDownloadCommand { get; }
+    public ICommand InstallViGEmCommand { get; }
     public ICommand CopyFirewallCommand { get; }
     public ICommand AllowFirewallCommand { get; }
 
@@ -286,6 +287,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             catch { }
         });
+        InstallViGEmCommand = new RelayCommand(async () =>
+        {
+            ViGEmInstallResult res = await Coordinator.InstallViGEmDriverAsync();
+            if (res.Success)
+            {
+                MessageBox.Show(
+                    "Xbox 360 Controller driver (ViGEmBus) installed and activated! Controller games like Resident Evil, GTA, Forza, and ETS2 will now detect DrivePad as a real Xbox 360 Controller.",
+                    "DrivePad Xbox 360 Driver Ready",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            else
+            {
+                var choice = MessageBox.Show(
+                    $"{res.Message}\n\nOpen the official ViGEmBus download page in your browser instead?",
+                    "ViGEmBus Setup",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (choice == MessageBoxResult.Yes)
+                {
+                    OpenViGEmDownloadCommand.Execute(null);
+                }
+            }
+        });
         CopyFirewallCommand = new RelayCommand(() =>
         {
             string cmd = $"netsh advfirewall firewall add rule name=\"DrivePad Companion UDP\" dir=in action=allow protocol=UDP localport={Coordinator.Settings.UdpPort},{Coordinator.Settings.DiscoveryPort} profile=any && netsh advfirewall firewall add rule name=\"DrivePad Companion TCP\" dir=in action=allow protocol=TCP localport={Coordinator.Settings.TcpPort} profile=any";
@@ -373,6 +398,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public Visibility BackendWarningVisibility =>
         Coordinator.BackendStatus is BackendStatus.Unavailable ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ViGEmPromptVisibility =>
+        !Coordinator.IsViGEmInstalled && Coordinator.BackendStatus is not BackendStatus.Unavailable
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    public bool IsNotInstallingViGEm => !Coordinator.IsInstallingViGEm;
+    public string InstallViGEmButtonText =>
+        Coordinator.IsInstallingViGEm ? "Installing Driver..." : "Install Xbox 360 Driver";
+    public string ViGEmStatusHint =>
+        string.IsNullOrWhiteSpace(Coordinator.ViGEmInstallStatusMessage)
+            ? "Currently in Keyboard & Mouse mode. Controller games like Resident Evil, GTA, Forza, and Steam need the free ViGEmBus driver (~5s install) to emulate an Xbox 360 Controller."
+            : Coordinator.ViGEmInstallStatusMessage!;
     public string BackendWarningReason =>
         Coordinator.BackendStatus is BackendStatus.Unavailable u ? u.Reason : string.Empty;
     public string BackendWarningRemediation =>
@@ -609,17 +645,29 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             case nameof(CompanionCoordinator.BackendStatus):
             case nameof(CompanionCoordinator.ActiveBackend):
+            case nameof(CompanionCoordinator.IsViGEmInstalled):
+            case nameof(CompanionCoordinator.IsInstallingViGEm):
+            case nameof(CompanionCoordinator.ViGEmInstallStatusMessage):
                 OnPropertyChanged(nameof(ActiveBackendName));
                 OnPropertyChanged(nameof(BackendShortLabel));
                 OnPropertyChanged(nameof(BackendStatusBrush));
                 OnPropertyChanged(nameof(BackendDetailMessage));
                 OnPropertyChanged(nameof(BackendWarningVisibility));
+                OnPropertyChanged(nameof(ViGEmPromptVisibility));
+                OnPropertyChanged(nameof(IsNotInstallingViGEm));
+                OnPropertyChanged(nameof(InstallViGEmButtonText));
+                OnPropertyChanged(nameof(ViGEmStatusHint));
                 OnPropertyChanged(nameof(BackendWarningReason));
                 OnPropertyChanged(nameof(BackendWarningRemediation));
                 OnPropertyChanged(nameof(ChecklistStep3Icon));
                 OnPropertyChanged(nameof(ChecklistStep3Color));
                 OnPropertyChanged(nameof(ChecklistStep3Detail));
                 RebuildBackendCards();
+                break;
+
+            case nameof(CompanionCoordinator.ActiveMappingProfile):
+                RebuildMappingCollections();
+                NotifyMappingChanged();
                 break;
 
             case nameof(CompanionCoordinator.LastErrorMessage):

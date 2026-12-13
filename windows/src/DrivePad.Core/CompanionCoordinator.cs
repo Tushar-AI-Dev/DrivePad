@@ -38,6 +38,9 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     private NetworkDiagnostics _diagnostics = new();
     private BackendStatus _backendStatus = new BackendStatus.Disconnected();
     private string? _lastErrorMessage;
+    private bool _isViGEmInstalled;
+    private bool _isInstallingViGEm;
+    private string? _viGEmInstallStatusMessage;
 
     public bool IsServerRunning
     {
@@ -67,6 +70,24 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     {
         get => _lastErrorMessage;
         private set => SetField(ref _lastErrorMessage, value);
+    }
+
+    public bool IsViGEmInstalled
+    {
+        get => _isViGEmInstalled;
+        private set => SetField(ref _isViGEmInstalled, value);
+    }
+
+    public bool IsInstallingViGEm
+    {
+        get => _isInstallingViGEm;
+        private set => SetField(ref _isInstallingViGEm, value);
+    }
+
+    public string? ViGEmInstallStatusMessage
+    {
+        get => _viGEmInstallStatusMessage;
+        private set => SetField(ref _viGEmInstallStatusMessage, value);
     }
 
     public ObservableCollection<ConnectedAndroidDevice> ConnectedDevices { get; } = new();
@@ -177,6 +198,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
 
         if (backend.Id == "vigem_xbox360" && status is BackendStatus.Unavailable)
         {
+            IsViGEmInstalled = false;
             AppendLog("ViGEmBus driver not detected; falling back to Win32 Keyboard & Mouse Bridge");
             Settings.SelectedBackendId = "win32_sendinput";
             SaveSettings();
@@ -185,10 +207,53 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             await backend.ConnectAsync();
             status = backend.GetStatus();
         }
+        else if (backend.Id == "vigem_xbox360" && status.IsReady)
+        {
+            IsViGEmInstalled = true;
+        }
+        else
+        {
+            IsViGEmInstalled = ViGEmXbox360Backend.IsDriverAvailable();
+        }
 
         _dispatchToUi(() => BackendStatus = status);
         AppendLog($"Backend '{backend.DisplayName}' -> {status.ShortLabel}");
         RefreshSystemControllers();
+    }
+
+    public async Task<ViGEmInstallResult> InstallViGEmDriverAsync()
+    {
+        if (IsInstallingViGEm)
+        {
+            return new ViGEmInstallResult(false, "ViGEmBus installation already in progress.");
+        }
+
+        IsInstallingViGEm = true;
+        ViGEmInstallStatusMessage = "Starting ViGEmBus installer...";
+        AppendLog("Downloading & installing ViGEmBus Virtual Xbox 360 driver...");
+
+        try
+        {
+            ViGEmInstallResult result = await ViGEmDriverInstaller.DownloadAndRunInstallerAsync(
+                msg => ViGEmInstallStatusMessage = msg);
+
+            ViGEmInstallStatusMessage = result.Message;
+            AppendLog(result.Message);
+
+            if (result.Success)
+            {
+                IsViGEmInstalled = ViGEmXbox360Backend.IsDriverAvailable();
+                if (IsViGEmInstalled)
+                {
+                    await SelectBackendAsync("vigem_xbox360");
+                }
+            }
+            return result;
+        }
+        finally
+        {
+            IsInstallingViGEm = false;
+        }
     }
 
     public void DisconnectDevice(string deviceId)
@@ -369,7 +434,16 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
                     clone.LastSeenAt = DateTimeOffset.UtcNow;
                     ConnectedDevices[idx] = clone;
                 }
-                AppendLog($"Layout synced: {updated.Layout.LayoutName}");
+                string? recommendedProfile = RecommendedProfileIdForPreset(updated.Layout.PresetId);
+                if (recommendedProfile is not null && Settings.SelectedMappingProfileId != recommendedProfile)
+                {
+                    SelectMappingProfile(recommendedProfile);
+                    AppendLog($"Layout synced: {updated.Layout.LayoutName} (auto-switched profile to {ActiveMappingProfile.Name})");
+                }
+                else
+                {
+                    AppendLog($"Layout synced: {updated.Layout.LayoutName}");
+                }
                 break;
             }
             case ControlServerEvent.DevicePingMeasured ping:
@@ -393,6 +467,16 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
                 AppendLog($"Rejected pairing from {rejected.DeviceName}: {rejected.Reason}");
                 break;
         }
+    }
+
+    public static string? RecommendedProfileIdForPreset(string presetId)
+    {
+        return presetId.ToLowerInvariant() switch
+        {
+            "ets2" or "racing" => "ets2_default",
+            "xbox" or "playstation" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
+            _ => null
+        };
     }
 
     private void MarkDeviceOffline(string deviceId, string reason)

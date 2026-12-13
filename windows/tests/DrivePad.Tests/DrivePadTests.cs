@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using DrivePad.Core;
 using DrivePad.Core.Models;
 using DrivePad.Core.Networking;
 using DrivePad.Protocol;
@@ -181,6 +182,9 @@ public sealed class DrivePadTests
         Assert.Equal(32, ets2.ButtonRules.Count);
         Assert.Equal(6, std.AxisRules.Count);
         Assert.Equal(32, std.ButtonRules.Count);
+        Assert.Equal("standard_gamepad", CompanionCoordinator.RecommendedProfileIdForPreset("xbox"));
+        Assert.Equal("standard_gamepad", CompanionCoordinator.RecommendedProfileIdForPreset("playstation"));
+        Assert.Equal("ets2_default", CompanionCoordinator.RecommendedProfileIdForPreset("ets2"));
     }
 
     [Fact]

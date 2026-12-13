@@ -32,12 +32,27 @@
                     Background="#24FAAD2E" CornerRadius="10" Padding="12" Margin="0,0,0,14">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Button Style="{StaticResource AmberButtonStyle}" Content="Install ViGEmBus" Command="{Binding OpenViGEmDownloadCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource AmberButtonStyle}" Content="{Binding InstallViGEmButtonText}" IsEnabled="{Binding IsNotInstallingViGEm}" Command="{Binding InstallViGEmCommand}" Margin="0,0,8,0" />
                         <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check" Command="{Binding ReconnectBackendCommand}" />
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="{Binding BackendWarningReason}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding BackendWarningRemediation}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Missing ViGEmBus Notice while in Keyboard/Mouse Fallback -->
+            <Border Visibility="{Binding ViGEmPromptVisibility}"
+                    Background="#1FFAAD2E" BorderBrush="#44FAAD2E" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Button Style="{StaticResource AmberButtonStyle}" Content="{Binding InstallViGEmButtonText}" IsEnabled="{Binding IsNotInstallingViGEm}" Command="{Binding InstallViGEmCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Manual Download" Command="{Binding OpenViGEmDownloadCommand}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Xbox 360 Controller Driver (ViGEmBus) Not Installed" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" />
+                        <TextBlock Text="{Binding ViGEmStatusHint}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
                 </DockPanel>
             </Border>

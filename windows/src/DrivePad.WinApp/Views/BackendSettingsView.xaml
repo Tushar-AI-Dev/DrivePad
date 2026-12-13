@@ -10,7 +10,8 @@
                                FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Get ViGEmBus Driver" Command="{Binding OpenViGEmDownloadCommand}" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource AmberButtonStyle}" Content="{Binding InstallViGEmButtonText}" IsEnabled="{Binding IsNotInstallingViGEm}" Command="{Binding InstallViGEmCommand}" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Download Page" Command="{Binding OpenViGEmDownloadCommand}" Margin="0,0,10,0" />
                     <Button Style="{StaticResource PrimaryButtonStyle}" Content="Reconnect Backend" Command="{Binding ReconnectBackendCommand}" />
                 </StackPanel>
             </DockPanel>

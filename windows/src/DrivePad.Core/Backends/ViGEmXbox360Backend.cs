@@ -28,6 +28,20 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
     private IXbox360Controller? _controller;
     private readonly HashSet<ushort> _heldExtraKeys = new();
 
+    public static bool IsDriverAvailable()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            using var client = new ViGEmClient();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public Task ConnectAsync()
     {
         lock (_gate)
@@ -197,6 +211,21 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
                     case HidTargetAxis.Dial when rt == 0: rt = triggerByte; break;
                 }
             }
+        }
+
+        // Fallback so standard Xbox/PlayStation layouts on Android still drive LeftStickX and LT/RT
+        // even when ETS2 mapping is active and steering/pedals are idle.
+        if (lx == 0 && MathF.Abs(state.LeftStickX) > 0.02f)
+        {
+            lx = (short)MathF.Round(Math.Clamp(state.LeftStickX, -1.0f, 1.0f) * 32767.0f, MidpointRounding.AwayFromZero);
+        }
+        if (lt == 0 && state.LeftTrigger > 0.02f)
+        {
+            lt = (byte)MathF.Round(Math.Clamp(state.LeftTrigger, 0.0f, 1.0f) * 255.0f, MidpointRounding.AwayFromZero);
+        }
+        if (rt == 0 && state.RightTrigger > 0.02f)
+        {
+            rt = (byte)MathF.Round(Math.Clamp(state.RightTrigger, 0.0f, 1.0f) * 255.0f, MidpointRounding.AwayFromZero);
         }
 
         controller.SetAxisValue(Xbox360Axis.LeftThumbX, lx);
