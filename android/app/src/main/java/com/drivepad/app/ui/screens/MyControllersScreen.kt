@@ -81,7 +81,7 @@ fun MyControllersScreen(
                         color = DrivePadColors.TextPrimary
                     )
                     Text(
-                        text = "9 built-in presets + custom layouts",
+                        text = "${com.drivepad.app.domain.model.ControllerPresetId.entries.size} built-in presets + custom layouts",
                         fontSize = 12.sp,
                         color = DrivePadColors.TextSecondary
                     )

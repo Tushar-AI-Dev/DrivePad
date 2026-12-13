@@ -41,6 +41,11 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     private bool _isViGEmInstalled;
     private bool _isInstallingViGEm;
     private string? _viGEmInstallStatusMessage;
+    private ControllerMappingProfile _cachedActiveProfile;
+    private IControllerBackend _cachedActiveBackend;
+    private long _lastUiDispatchTicks;
+    private uint _lastUiButtons;
+    private bool _lastUiNeutralized = true;
 
     public bool IsServerRunning
     {
@@ -99,11 +104,9 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     public ObservableCollection<ControllerMappingProfile> MappingProfiles { get; }
     public IReadOnlyList<IControllerBackend> AvailableBackends { get; }
 
-    public IControllerBackend ActiveBackend =>
-        AvailableBackends.FirstOrDefault(b => b.Id == Settings.SelectedBackendId) ?? AvailableBackends[0];
+    public IControllerBackend ActiveBackend => _cachedActiveBackend;
 
-    public ControllerMappingProfile ActiveMappingProfile =>
-        MappingProfiles.FirstOrDefault(p => p.Id == Settings.SelectedMappingProfileId) ?? MappingProfiles[0];
+    public ControllerMappingProfile ActiveMappingProfile => _cachedActiveProfile;
 
     public CompanionCoordinator(string? configDirectory = null, Action<Action>? uiDispatcher = null)
     {
@@ -135,6 +138,9 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             new Win32SendInputBackend(),
             new MonitorOnlyBackend()
         };
+
+        _cachedActiveBackend = AvailableBackends.FirstOrDefault(b => b.Id == Settings.SelectedBackendId) ?? AvailableBackends[0];
+        _cachedActiveProfile = MappingProfiles.FirstOrDefault(p => p.Id == Settings.SelectedMappingProfileId) ?? MappingProfiles[0];
 
         RefreshLocalIpAddresses();
         WireCallbacks();
@@ -184,6 +190,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         if (Settings.SelectedBackendId == backendId) return;
         await ActiveBackend.DisconnectAsync();
         Settings.SelectedBackendId = backendId;
+        _cachedActiveBackend = AvailableBackends.FirstOrDefault(b => b.Id == backendId) ?? AvailableBackends[0];
         SaveSettings();
         OnPropertyChanged(nameof(ActiveBackend));
         await ConnectSelectedBackendAsync();
@@ -201,6 +208,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             IsViGEmInstalled = false;
             AppendLog("ViGEmBus driver not detected; falling back to Win32 Keyboard & Mouse Bridge");
             Settings.SelectedBackendId = "win32_sendinput";
+            _cachedActiveBackend = AvailableBackends.FirstOrDefault(b => b.Id == "win32_sendinput") ?? AvailableBackends[0];
             SaveSettings();
             OnPropertyChanged(nameof(ActiveBackend));
             backend = ActiveBackend;
@@ -298,6 +306,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
             else MappingProfiles.Add(profile);
 
             SaveJson(MappingProfiles.ToList(), Path.Combine(_configDirectory, "mappings.json"));
+            _cachedActiveProfile = MappingProfiles.FirstOrDefault(p => p.Id == Settings.SelectedMappingProfileId) ?? MappingProfiles[0];
             OnPropertyChanged(nameof(ActiveMappingProfile));
             ActiveBackend.UpdateState(ControllerState, ActiveMappingProfile);
         });
@@ -306,6 +315,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     public void SelectMappingProfile(string id)
     {
         Settings.SelectedMappingProfileId = id;
+        _cachedActiveProfile = MappingProfiles.FirstOrDefault(p => p.Id == id) ?? MappingProfiles[0];
         SaveSettings();
         OnPropertyChanged(nameof(ActiveMappingProfile));
         ActiveBackend.UpdateState(ControllerState, ActiveMappingProfile);
@@ -389,12 +399,24 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     {
         _udpReceiver.StateUpdated += (state, diag) =>
         {
-            ActiveBackend.UpdateState(state, ActiveMappingProfile);
-            _dispatchToUi(() =>
+            // Apply OS controller output immediately at full 120+ Hz with zero LINQ allocations.
+            _cachedActiveBackend.UpdateState(state, _cachedActiveProfile);
+
+            // Throttle WPF UI telemetry redraws to ~30 Hz (unless buttons or neutral state changed)
+            // so the UI Dispatcher never backs up during high-rate gameplay streaming.
+            long nowTicks = Stopwatch.GetTimestamp();
+            bool urgentUi = state.Buttons != _lastUiButtons || state.IsNeutralized != _lastUiNeutralized;
+            if (urgentUi || Stopwatch.GetElapsedTime(_lastUiDispatchTicks, nowTicks).TotalMilliseconds >= 33.0)
             {
-                ControllerState = state;
-                Diagnostics = diag;
-            });
+                _lastUiDispatchTicks = nowTicks;
+                _lastUiButtons = state.Buttons;
+                _lastUiNeutralized = state.IsNeutralized;
+                _dispatchToUi(() =>
+                {
+                    ControllerState = state;
+                    Diagnostics = diag;
+                });
+            }
         };
 
         _udpReceiver.FirstPacketReceived += sender =>
@@ -473,8 +495,8 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     {
         return presetId.ToLowerInvariant() switch
         {
-            "ets2" or "racing" => "ets2_default",
-            "xbox" or "playstation" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
+            "ets2" or "ets2_steering" or "racing" => "ets2_default",
+            "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
             _ => null
         };
     }

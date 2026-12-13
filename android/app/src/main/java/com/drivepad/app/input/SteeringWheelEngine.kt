@@ -118,8 +118,8 @@ class SteeringWheelEngine(
         }
 
         val shaped = applyDeadZoneAndCurve(combined, config.deadZone, config.responseCurve)
-        // Light exponential smoothing prevents micro-step jitter while preserving crisp 100Hz response
-        val alpha = (dt * 38f).coerceIn(0.25f, 1f)
+        // Crisp exponential filter prevents micro-step jitter with negligible latency at 120Hz
+        val alpha = (dt * 55f).coerceIn(0.35f, 1f)
         smoothedOutput += (shaped - smoothedOutput) * alpha
         if (abs(smoothedOutput) < 0.0005f && shaped == 0f) {
             smoothedOutput = 0f
@@ -149,7 +149,7 @@ class SteeringWheelEngine(
             val rescaled = ((magnitude - dz) / (1f - dz)).coerceIn(0f, 1f)
             val curved = when (curve) {
                 ResponseCurve.LINEAR -> rescaled
-                ResponseCurve.SMOOTH -> rescaled.pow(1.55f)
+                ResponseCurve.SMOOTH -> rescaled.pow(1.30f)
                 ResponseCurve.PROGRESSIVE -> {
                     // Cubic S-curve: gentle near center, responsive at full lock
                     val t = rescaled

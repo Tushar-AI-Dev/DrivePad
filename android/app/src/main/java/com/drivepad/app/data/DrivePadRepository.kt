@@ -34,6 +34,9 @@ class DrivePadRepository(private val context: Context) {
         val KEEP_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val PACKET_RATE_HZ = intPreferencesKey("packet_rate_hz")
         val GYRO_DEAD_ZONE = floatPreferencesKey("gyro_dead_zone")
+        val STICK_SENSITIVITY = floatPreferencesKey("stick_sensitivity")
+        val STICK_DEAD_ZONE = floatPreferencesKey("stick_dead_zone")
+        val TOUCHPAD_SENSITIVITY = floatPreferencesKey("touchpad_sensitivity")
         val AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
         val SHOW_TELEMETRY = booleanPreferencesKey("show_telemetry_overlay")
         val PREFERRED_ORIENTATION = stringPreferencesKey("preferred_orientation")
@@ -41,11 +44,14 @@ class DrivePadRepository(private val context: Context) {
 
     val layoutsFlow: Flow<List<ControllerLayout>> = context.drivePadDataStore.data.map { prefs ->
         val raw = prefs[Keys.LAYOUTS_JSON]
+        val defaults = PresetFactory.allDefaultLayouts()
         if (raw.isNullOrBlank()) {
-            PresetFactory.allDefaultLayouts()
+            defaults
         } else {
-            runCatching { LayoutJsonCodec.decodeLayouts(raw) }
-                .getOrElse { PresetFactory.allDefaultLayouts() }
+            val saved = runCatching { LayoutJsonCodec.decodeLayouts(raw) }.getOrElse { defaults }
+            val existingIds = saved.map { it.id }.toSet()
+            val missingDefaults = defaults.filterNot { it.id in existingIds }
+            saved + missingDefaults
         }
     }
 
@@ -62,8 +68,11 @@ class DrivePadRepository(private val context: Context) {
         AppSettings(
             hapticFeedback = prefs[Keys.HAPTICS] ?: true,
             keepScreenAwake = prefs[Keys.KEEP_AWAKE] ?: true,
-            packetRateHz = prefs[Keys.PACKET_RATE_HZ] ?: 100,
+            packetRateHz = prefs[Keys.PACKET_RATE_HZ] ?: 120,
             gyroDeadZone = prefs[Keys.GYRO_DEAD_ZONE] ?: 0.02f,
+            stickSensitivity = prefs[Keys.STICK_SENSITIVITY] ?: 1.25f,
+            stickDeadZone = prefs[Keys.STICK_DEAD_ZONE] ?: 0.05f,
+            touchpadSensitivity = prefs[Keys.TOUCHPAD_SENSITIVITY] ?: 1.15f,
             autoReconnect = prefs[Keys.AUTO_RECONNECT] ?: true,
             showTelemetryOverlay = prefs[Keys.SHOW_TELEMETRY] ?: true,
             preferredOrientation = LayoutOrientation.entries.firstOrNull {
@@ -157,6 +166,9 @@ class DrivePadRepository(private val context: Context) {
             prefs[Keys.KEEP_AWAKE] = settings.keepScreenAwake
             prefs[Keys.PACKET_RATE_HZ] = settings.packetRateHz
             prefs[Keys.GYRO_DEAD_ZONE] = settings.gyroDeadZone
+            prefs[Keys.STICK_SENSITIVITY] = settings.stickSensitivity
+            prefs[Keys.STICK_DEAD_ZONE] = settings.stickDeadZone
+            prefs[Keys.TOUCHPAD_SENSITIVITY] = settings.touchpadSensitivity
             prefs[Keys.AUTO_RECONNECT] = settings.autoReconnect
             prefs[Keys.SHOW_TELEMETRY] = settings.showTelemetryOverlay
             prefs[Keys.PREFERRED_ORIENTATION] = settings.preferredOrientation.name

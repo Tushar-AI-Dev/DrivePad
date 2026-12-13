@@ -19,6 +19,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            val keystore = file("drivepad-signing.jks")
+            if (keystore.exists()) {
+                storeFile = keystore
+                storePassword = "drivepad123"
+                keyAlias = "drivepad"
+                keyPassword = "drivepad123"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

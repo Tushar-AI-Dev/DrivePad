@@ -93,6 +93,8 @@ public sealed class ControllerMappingProfile
     public float MouseSteeringSensitivity { get; set; } = 10.0f;
     public int MouseHalfLockPixels { get; set; } = 180;
     public bool RightStickMouseLookEnabled { get; set; } = true;
+    public float RightStickMouseSensitivity { get; set; } = 7.0f;
+    public float RightStickDeadZone { get; set; } = 0.06f;
     public bool TriggersAsMouseClicks { get; set; } = true;
     public bool AnalogPwmSteering { get; set; } = false;
     public bool ForwardExtraButtonsAsKeyboard { get; set; } = true;

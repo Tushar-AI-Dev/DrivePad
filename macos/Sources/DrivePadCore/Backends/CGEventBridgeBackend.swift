@@ -37,6 +37,8 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         var pwmPhase: Int = 0
         /// Exact integer pixel offset emitted so far for mouse steering (guarantees zero drift on return to center).
         var emittedMouseSteerPixels: Int = 0
+        var mouseLookAccumX: Float = 0
+        var mouseLookAccumY: Float = 0
     }
 
     public init() {}
@@ -67,6 +69,8 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
             $0.rightMouseDown = false
             $0.pwmPhase = 0
             $0.emittedMouseSteerPixels = 0
+            $0.mouseLookAccumX = 0
+            $0.mouseLookAccumY = 0
             $0.status = .active(detail: "CGEvent Keyboard & Mouse Bridge active (Accessibility granted)")
         }
         startTickLoop()
@@ -230,14 +234,16 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                     }
                 }
 
-                // Right Stick -> Smooth Mouse Look
+                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look
                 if emitMouse && mapping.cgEventRightStickMouseLookEnabled {
-                    if abs(state.rightStickX) > 0.08 {
-                        dxInt += Int((state.rightStickX * 12.0).rounded())
-                    }
-                    if abs(state.rightStickY) > 0.08 {
-                        dyInt += Int((state.rightStickY * 12.0).rounded())
-                    }
+                    s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.06, maxPixelsPerTick: 7.0)
+                    s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.06, maxPixelsPerTick: 7.0)
+                    let moveX = Int(s.mouseLookAccumX.rounded(.towardZero))
+                    let moveY = Int(s.mouseLookAccumY.rounded(.towardZero))
+                    s.mouseLookAccumX -= Float(moveX)
+                    s.mouseLookAccumY -= Float(moveY)
+                    dxInt += moveX
+                    dyInt += moveY
                 }
 
                 // Triggers -> Right/Left Mouse Clicks
@@ -250,6 +256,9 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                 let step = max(-12, min(12, diff))
                 s.emittedMouseSteerPixels += step
                 dxInt += step
+            } else {
+                s.mouseLookAccumX = 0
+                s.mouseLookAccumY = 0
             }
 
             let toPress = Array(desiredKeys.subtracting(s.heldKeys))
@@ -288,6 +297,14 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         if actions.mouseDeltaX != 0 || actions.mouseDeltaY != 0 {
             postRelativeMouseMove(dx: actions.mouseDeltaX, dy: actions.mouseDeltaY)
         }
+    }
+
+    private static func computePrecisionMouseDelta(axis: Float, deadZone: Float, maxPixelsPerTick: Float) -> Float {
+        let mag = abs(axis)
+        guard mag > deadZone else { return 0 }
+        let rescaled = max(0, min(1, (mag - deadZone) / max(0.05, 1.0 - deadZone)))
+        let curved = 0.45 * rescaled + 0.55 * (rescaled * rescaled)
+        return (axis >= 0 ? 1 : -1) * curved * maxPixelsPerTick
     }
 
     private func releaseAllInputs() {

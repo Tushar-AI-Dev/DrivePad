@@ -115,6 +115,7 @@ public sealed class TcpControlServer : IDisposable
             {
                 TcpClient client = await listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
                 client.NoDelay = true;
+                client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
                 var peer = new PeerSession
                 {
                     PeerKey = Guid.NewGuid(),

@@ -18,6 +18,22 @@ object PedalEngine {
         if (heightPx <= 1f) return 0f
         // Top of pedal = 1.0, bottom = 0.0
         val raw = (1f - (localY / heightPx)).coerceIn(0f, 1f)
+        return shape(raw, deadZone, gamma)
+    }
+
+    fun computeHorizontalTravel(
+        localX: Float,
+        widthPx: Float,
+        deadZone: Float = 0.04f,
+        gamma: Float = 1.15f
+    ): Float {
+        if (widthPx <= 1f) return 0f
+        // Left = 0.0, right = 1.0
+        val raw = (localX / widthPx).coerceIn(0f, 1f)
+        return shape(raw, deadZone, gamma)
+    }
+
+    private fun shape(raw: Float, deadZone: Float, gamma: Float): Float {
         if (raw <= deadZone) return 0f
         val rescaled = ((raw - deadZone) / (1f - deadZone)).coerceIn(0f, 1f)
         return rescaled.pow(gamma).coerceIn(0f, 1f)
@@ -34,7 +50,8 @@ object AnalogStickEngine {
         dx: Float,
         dy: Float,
         maxRadiusPx: Float,
-        deadZone: Float = 0.08f
+        deadZone: Float = 0.05f,
+        sensitivity: Float = 1.0f
     ): StickOutput {
         if (maxRadiusPx <= 1f) return StickOutput(0f, 0f)
         val nx = dx / maxRadiusPx
@@ -42,8 +59,8 @@ object AnalogStickEngine {
         val mag = hypot(nx, ny)
         if (mag <= deadZone) return StickOutput(0f, 0f)
 
-        val clampedMag = mag.coerceAtMost(1f)
-        val rescaled = ((clampedMag - deadZone) / (1f - deadZone)).coerceIn(0f, 1f)
+        val clampedMag = (mag * sensitivity.coerceIn(0.5f, 2.5f)).coerceAtMost(1f)
+        val rescaled = ((clampedMag - deadZone) / (1f - deadZone).coerceAtLeast(0.05f)).coerceIn(0f, 1f)
         val scale = rescaled / mag
         return StickOutput(
             x = (nx * scale).coerceIn(-1f, 1f),

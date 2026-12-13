@@ -11,6 +11,7 @@ object PresetFactory {
     fun createPresetLayout(preset: ControllerPresetId): ControllerLayout {
         val controls = when (preset) {
             ControllerPresetId.ETS2 -> ets2Controls()
+            ControllerPresetId.ETS2_STEERING -> ets2SteeringProControls()
             ControllerPresetId.XBOX -> consoleGamepadControls(
                 aLabel = "A", bLabel = "B", xLabel = "X", yLabel = "Y",
                 lbLabel = "LB", rbLabel = "RB", ltLabel = "LT", rtLabel = "RT",
@@ -116,6 +117,77 @@ object PresetFactory {
             label = "THROTTLE",
             x = 0.92f, y = 0.58f,
             width = 0.10f, height = 0.66f,
+            colorHex = 0xFF14261E,
+            accentColorHex = 0xFF32D583,
+            cornerRadiusDp = 18f,
+            axisY = DrivePadAxis.ACCELERATOR
+        )
+    )
+
+    private fun ets2SteeringProControls(): List<ControlElement> = listOf(
+        // EXTRA-LARGE 1:1 LINEAR STEERING WHEEL (Left 46% of screen)
+        ControlElement(
+            id = "ets2pro_wheel",
+            type = ControlType.STEERING_WHEEL,
+            label = "STEERING",
+            x = 0.24f, y = 0.56f,
+            width = 0.42f, height = 0.78f,
+            colorHex = 0xFF121822,
+            accentColorHex = 0xFF2EC7F5,
+            cornerRadiusDp = 999f,
+            axisX = DrivePadAxis.STEERING,
+            steeringConfig = SteeringConfig(
+                mode = SteeringMode.RELATIVE,
+                maxRotationDegrees = 450f,
+                sensitivity = 1.0f,
+                deadZone = 0.015f,
+                responseCurve = ResponseCurve.LINEAR,
+                returnToCenterEnabled = true,
+                returnToCenterSpeed = 2.4f,
+                gyroSteeringEnabled = false
+            )
+        ),
+
+        // TOP STEERING STRIP: Look, Blinkers, Hazard, Camera
+        btn("ets2pro_look_l", "LOOK L", 0.08f, 0.11f, 0.10f, 0.12f, DrivePadButton.LOOK_LEFT, 0xFF1E2634, 0xFF9FB4CC),
+        btn("ets2pro_look_r", "LOOK R", 0.20f, 0.11f, 0.10f, 0.12f, DrivePadButton.LOOK_RIGHT, 0xFF1E2634, 0xFF9FB4CC),
+        btn("ets2pro_ind_l", "◀ BLINK", 0.33f, 0.11f, 0.11f, 0.12f, DrivePadButton.INDICATOR_LEFT, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2pro_hazard", "HAZARD", 0.45f, 0.11f, 0.10f, 0.12f, DrivePadButton.HAZARD_LIGHTS, 0xFF331B1E, 0xFFF2555A, toggle = true),
+        btn("ets2pro_ind_r", "BLINK ▶", 0.57f, 0.11f, 0.11f, 0.12f, DrivePadButton.INDICATOR_RIGHT, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2pro_cam", "CAM", 0.69f, 0.11f, 0.09f, 0.12f, DrivePadButton.CAMERA_CYCLE, 0xFF1E2634, 0xFF2EC7F5),
+        btn("ets2pro_lights", "LIGHTS", 0.80f, 0.11f, 0.10f, 0.12f, DrivePadButton.HEADLIGHTS, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2pro_wipers", "WIPERS", 0.91f, 0.11f, 0.10f, 0.12f, DrivePadButton.WIPERS, 0xFF1E2634, 0xFF2EC7F5, toggle = true),
+
+        // CENTER CONSOLE: Spacious Steering/Driving Controls
+        btn("ets2pro_gear_up", "GEAR +", 0.53f, 0.31f, 0.12f, 0.17f, DrivePadButton.RB, 0xFF192638, 0xFF2EC7F5),
+        btn("ets2pro_gear_dn", "GEAR -", 0.53f, 0.51f, 0.12f, 0.17f, DrivePadButton.LB, 0xFF192638, 0xFF2EC7F5),
+        btn("ets2pro_cruise", "CRUISE", 0.53f, 0.70f, 0.12f, 0.14f, DrivePadButton.CRUISE_CONTROL, 0xFF1A2A22, 0xFF32D583, toggle = true),
+        btn("ets2pro_horn", "HORN", 0.53f, 0.86f, 0.12f, 0.14f, DrivePadButton.HORN, 0xFF2B2016, 0xFFF5A623),
+
+        btn("ets2pro_engine", "ENGINE", 0.66f, 0.31f, 0.11f, 0.15f, DrivePadButton.ENGINE_START_STOP, 0xFF1A2A22, 0xFF32D583),
+        btn("ets2pro_park", "PARK BRK", 0.66f, 0.49f, 0.11f, 0.15f, DrivePadButton.PARKING_BRAKE, 0xFF331B1E, 0xFFF2555A, toggle = true),
+        btn("ets2pro_engbrk", "ENG BRK", 0.66f, 0.68f, 0.11f, 0.15f, DrivePadButton.ENGINE_BRAKE, 0xFF1E2634, 0xFF2EC7F5),
+        btn("ets2pro_ret_up", "RET +", 0.66f, 0.86f, 0.11f, 0.14f, DrivePadButton.RETARDER_UP, 0xFF232C3D, 0xFFF5A623),
+
+        // RIGHT SIDE: Wide Tall Pedals
+        ControlElement(
+            id = "ets2pro_brake",
+            type = ControlType.SLIDER,
+            label = "BRAKE",
+            x = 0.79f, y = 0.58f,
+            width = 0.11f, height = 0.66f,
+            colorHex = 0xFF251519,
+            accentColorHex = 0xFFF2555A,
+            cornerRadiusDp = 18f,
+            axisY = DrivePadAxis.BRAKE,
+            reverseOnBrake = true
+        ),
+        ControlElement(
+            id = "ets2pro_accel",
+            type = ControlType.SLIDER,
+            label = "THROTTLE",
+            x = 0.92f, y = 0.57f,
+            width = 0.11f, height = 0.70f,
             colorHex = 0xFF14261E,
             accentColorHex = 0xFF32D583,
             cornerRadiusDp = 18f,

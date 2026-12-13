@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using DrivePad.Core;
 using DrivePad.Core.Backends;
 using DrivePad.Core.Models;
+using DrivePad.Core.Services;
 using DrivePad.Protocol;
 
 namespace DrivePad.WinApp.ViewModels;
@@ -198,6 +199,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand InstallViGEmCommand { get; }
     public ICommand CopyFirewallCommand { get; }
     public ICommand AllowFirewallCommand { get; }
+    public ICommand CheckUpdatesCommand { get; }
+    public ICommand ApplyUpdateCommand { get; }
+
+    private WindowsUpdateInfo? _availableUpdate;
+    private bool _isCheckingUpdate;
+    private bool _isApplyingUpdate;
+    private string? _updateStatusMessage;
 
     public MainViewModel(Dispatcher dispatcher)
     {
@@ -360,6 +368,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         });
 
+        CheckUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(silent: false));
+        ApplyUpdateCommand = new RelayCommand(async () => await ApplyAvailableUpdateAsync());
+
         RebuildBackendCards();
         RebuildMappingCollections();
     }
@@ -373,6 +384,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 await Coordinator.StartServicesAsync();
                 RebuildBackendCards();
             }
+            _ = CheckForUpdatesAsync(silent: true);
         }
         catch (Exception ex)
         {
@@ -382,8 +394,91 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        if (_isCheckingUpdate || _isApplyingUpdate) return;
+        _isCheckingUpdate = true;
+        if (!silent) _updateStatusMessage = "Checking GitHub Releases...";
+        NotifyUpdateChanged();
+        try
+        {
+            WindowsUpdateInfo info = await WindowsAppUpdater.CheckForUpdateAsync();
+            _availableUpdate = info;
+            if (info.IsUpdateAvailable)
+            {
+                _updateStatusMessage = $"New version {info.ReleaseTag} ready (current v{info.CurrentVersion}). Click Update & Relaunch to install automatically.";
+            }
+            else if (!silent)
+            {
+                _updateStatusMessage = $"Up to date (v{info.CurrentVersion}).";
+                MessageBox.Show($"You are already running the latest version (v{info.CurrentVersion}).", "DrivePad Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent)
+            {
+                _updateStatusMessage = $"Update check failed: {ex.Message}";
+                MessageBox.Show($"Could not check for updates:\n{ex.Message}", "DrivePad Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            _isCheckingUpdate = false;
+            NotifyUpdateChanged();
+        }
+    }
+
+    private async Task ApplyAvailableUpdateAsync()
+    {
+        if (_availableUpdate is null || !_availableUpdate.IsUpdateAvailable || _isApplyingUpdate) return;
+        _isApplyingUpdate = true;
+        _updateStatusMessage = $"Downloading {_availableUpdate.ReleaseTag}...";
+        NotifyUpdateChanged();
+
+        WindowsUpdateApplyResult res = await WindowsAppUpdater.DownloadAndStageSelfUpdateAsync(
+            _availableUpdate,
+            status => _dispatcher.BeginInvoke(() =>
+            {
+                _updateStatusMessage = status;
+                NotifyUpdateChanged();
+            }));
+
+        if (res.Success)
+        {
+            _dispatcher.Invoke(() => Application.Current.Shutdown(0));
+            return;
+        }
+
+        _isApplyingUpdate = false;
+        _updateStatusMessage = res.Message;
+        NotifyUpdateChanged();
+        MessageBox.Show(res.Message, "DrivePad Update Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private void NotifyUpdateChanged()
+    {
+        OnPropertyChanged(nameof(UpdateBannerVisibility));
+        OnPropertyChanged(nameof(UpdateBannerTitle));
+        OnPropertyChanged(nameof(UpdateBannerDetail));
+        OnPropertyChanged(nameof(UpdateButtonText));
+        OnPropertyChanged(nameof(IsNotUpdatingApp));
+        OnPropertyChanged(nameof(CheckUpdatesButtonText));
+        OnPropertyChanged(nameof(IsNotCheckingUpdate));
+    }
+
     // Header & Sidebar
     public string MachineNameDisplay => Environment.MachineName;
+    public string SidebarSubtitle => $"Windows Companion v{WindowsAppUpdater.GetCurrentVersionString()}";
+    public Visibility UpdateBannerVisibility =>
+        _availableUpdate?.IsUpdateAvailable == true ? Visibility.Visible : Visibility.Collapsed;
+    public string UpdateBannerTitle =>
+        _availableUpdate is not null ? $"Update Available: {_availableUpdate.ReleaseTag}" : string.Empty;
+    public string UpdateBannerDetail => _updateStatusMessage ?? string.Empty;
+    public string UpdateButtonText => _isApplyingUpdate ? "Updating..." : "Update & Relaunch";
+    public bool IsNotUpdatingApp => !_isApplyingUpdate;
+    public string CheckUpdatesButtonText => _isCheckingUpdate ? "Checking..." : "Check Updates";
+    public bool IsNotCheckingUpdate => !_isCheckingUpdate;
     public string ServerSidebarLabel => Coordinator.IsServerRunning ? "Server Online" : "Server Stopped";
     public string ServerCardLabel => Coordinator.IsServerRunning ? "Listening" : "Stopped";
     public Brush ServerStatusBrush => Coordinator.IsServerRunning ? GreenBrush : RedBrush;
@@ -534,6 +629,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get => Coordinator.ActiveMappingProfile.RightStickMouseLookEnabled;
         set { Coordinator.ActiveMappingProfile.RightStickMouseLookEnabled = value; Coordinator.UpdateMappingProfile(Coordinator.ActiveMappingProfile); NotifyMappingChanged(); }
     }
+
+    public double RightStickMouseSensitivity
+    {
+        get => Coordinator.ActiveMappingProfile.RightStickMouseSensitivity;
+        set
+        {
+            Coordinator.ActiveMappingProfile.RightStickMouseSensitivity = (float)value;
+            Coordinator.UpdateMappingProfile(Coordinator.ActiveMappingProfile);
+            OnPropertyChanged(nameof(RightStickMouseSensitivity));
+            OnPropertyChanged(nameof(RightStickMouseSensLabel));
+        }
+    }
+    public string RightStickMouseSensLabel => $"Mouse Look Speed: {RightStickMouseSensitivity:F1} px/tick";
 
     public bool TriggersAsMouseClicks
     {
@@ -816,6 +924,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(MouseSteeringCalibrationVisibility));
         OnPropertyChanged(nameof(AnalogPwmSteering));
         OnPropertyChanged(nameof(RightStickMouseLookEnabled));
+        OnPropertyChanged(nameof(RightStickMouseSensitivity));
+        OnPropertyChanged(nameof(RightStickMouseSensLabel));
         OnPropertyChanged(nameof(TriggersAsMouseClicks));
         OnPropertyChanged(nameof(ForwardExtraButtonsAsKeyboard));
     }

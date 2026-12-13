@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +64,10 @@ fun HomeScreen(
     val activeLayout by viewModel.activeLayout.collectAsState()
     val recentIds by viewModel.recentLayoutIds.collectAsState()
     val packetsSent by viewModel.packetsSent.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
+    val updateProgress by viewModel.updateProgress.collectAsState()
+    val updateStatusMessage by viewModel.updateStatusMessage.collectAsState()
 
     val recentLayouts = remember(layouts, recentIds) {
         recentIds.mapNotNull { id -> layouts.firstOrNull { it.id == id } }
@@ -104,6 +109,41 @@ fun HomeScreen(
                 }
 
                 LatencyBadge(latencyMs = latencyMs, connected = connection is ConnectionStatus.Connected)
+            }
+        }
+
+        // Direct In-App Update Banner (if newer GitHub Release exists)
+        val availUpdate = updateInfo
+        if (availUpdate != null && availUpdate.isUpdateAvailable) {
+            item {
+                SectionCard {
+                    Text(
+                        text = "Update Available: ${availUpdate.releaseTag}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DrivePadColors.AccentCyan
+                    )
+                    Text(
+                        text = updateStatusMessage ?: "Current v${availUpdate.currentVersion} -> ${availUpdate.releaseTag} ready to install directly.",
+                        fontSize = 12.sp,
+                        color = DrivePadColors.TextSecondary
+                    )
+                    if (isDownloadingUpdate) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { updateProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = { viewModel.downloadAndInstallUpdate(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Download & Install Update", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
 

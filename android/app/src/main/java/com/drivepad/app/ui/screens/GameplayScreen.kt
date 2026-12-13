@@ -84,9 +84,13 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
             haptics = viewModel.haptics,
             hapticsEnabled = settings.hapticFeedback,
             isPreviewOnly = false,
+            stickSensitivity = settings.stickSensitivity,
+            stickDeadZone = settings.stickDeadZone,
+            touchpadSensitivity = settings.touchpadSensitivity,
             onFlagsChanged = { steeringActive, gyroActive ->
                 viewModel.updateActiveFlags(steeringActive, gyroActive)
-            }
+            },
+            onInputChanged = { viewModel.notifyInputChanged() }
         )
 
         // Minimal Translucent Top HUD Pill (never obscures steering wheel or pedals)

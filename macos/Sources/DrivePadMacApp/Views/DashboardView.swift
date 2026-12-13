@@ -23,6 +23,32 @@ struct DashboardView: View {
                     .background(DrivePadTheme.accentRed.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                 }
 
+                if let update = coordinator.availableUpdate, update.isUpdateAvailable {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(DrivePadTheme.accentCyan)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Update Available: \(update.releaseTag)")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(DrivePadTheme.accentCyan)
+                            Text(coordinator.updateStatusMessage ?? "Download & install directly without opening a browser.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DrivePadTheme.textSecondary)
+                        }
+                        Spacer()
+                        Button(coordinator.isInstallingUpdate ? "Updating..." : "Update Now") {
+                            Task { await coordinator.installAvailableUpdate() }
+                        }
+                        .disabled(coordinator.isInstallingUpdate)
+                        .buttonStyle(.borderedProminent)
+                        .tint(DrivePadTheme.accentCyan)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DrivePadTheme.accentCyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                }
+
                 if case .unavailable(let reason, let remediation) = coordinator.backendStatus {
                     HStack(spacing: 12) {
                         Image(systemName: "hand.raised.fill")
@@ -86,6 +112,14 @@ struct DashboardView: View {
                     .foregroundStyle(DrivePadTheme.textSecondary)
             }
             Spacer()
+            Button {
+                Task { await coordinator.checkForUpdates(silent: false) }
+            } label: {
+                Label(coordinator.isCheckingUpdate ? "Checking..." : "Check Updates", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(coordinator.isCheckingUpdate)
+            .buttonStyle(.bordered)
+
             Button {
                 Task { await coordinator.runSyntheticBackendTestPulse() }
             } label: {

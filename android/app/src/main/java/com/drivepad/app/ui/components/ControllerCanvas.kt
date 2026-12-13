@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,7 +76,11 @@ fun InteractiveControllerCanvas(
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
     isPreviewOnly: Boolean = false,
+    stickSensitivity: Float = 1.25f,
+    stickDeadZone: Float = 0.05f,
+    touchpadSensitivity: Float = 1.15f,
     onFlagsChanged: (steeringActive: Boolean, gyroActive: Boolean) -> Unit = { _, _ -> },
+    onInputChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -124,31 +129,39 @@ fun InteractiveControllerCanvas(
                         accumulator = accumulator,
                         haptics = haptics,
                         hapticsEnabled = hapticsEnabled,
-                        isPreviewOnly = isPreviewOnly
+                        isPreviewOnly = isPreviewOnly,
+                        onInputChanged = onInputChanged
                     )
                     ControlType.ANALOG_STICK -> AnalogStickControl(
                         control = control,
                         accumulator = accumulator,
-                        isPreviewOnly = isPreviewOnly
+                        stickSensitivity = stickSensitivity,
+                        stickDeadZone = stickDeadZone,
+                        isPreviewOnly = isPreviewOnly,
+                        onInputChanged = onInputChanged
                     )
                     ControlType.DPAD -> DPadControl(
                         control = control,
                         accumulator = accumulator,
                         haptics = haptics,
                         hapticsEnabled = hapticsEnabled,
-                        isPreviewOnly = isPreviewOnly
+                        isPreviewOnly = isPreviewOnly,
+                        onInputChanged = onInputChanged
                     )
                     ControlType.TOUCH_AREA -> TouchAreaControl(
                         control = control,
                         accumulator = accumulator,
-                        isPreviewOnly = isPreviewOnly
+                        touchpadSensitivity = touchpadSensitivity,
+                        isPreviewOnly = isPreviewOnly,
+                        onInputChanged = onInputChanged
                     )
                     ControlType.BUTTON -> GamepadButtonControl(
                         control = control,
                         accumulator = accumulator,
                         haptics = haptics,
                         hapticsEnabled = hapticsEnabled,
-                        isPreviewOnly = isPreviewOnly
+                        isPreviewOnly = isPreviewOnly,
+                        onInputChanged = onInputChanged
                     )
                 }
             }
@@ -203,8 +216,12 @@ private fun SteeringWheelControl(
             }
             val value = engine.step(dt)
             val deg = engine.currentWheelDegrees
-            wheelAngleDeg = deg
-            normalizedOut = value
+            if (abs(deg - wheelAngleDeg) > 0.04f || (deg == 0f && wheelAngleDeg != 0f)) {
+                wheelAngleDeg = deg
+            }
+            if (abs(value - normalizedOut) > 0.002f || (value == 0f && normalizedOut != 0f)) {
+                normalizedOut = value
+            }
 
             val nearCenter = abs(deg) < 4f
             if (!wasNearCenter && nearCenter && activePointerId != null) {
@@ -364,7 +381,8 @@ private fun AnalogPedalOrTriggerControl(
     accumulator: LiveControllerStateAccumulator,
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
-    isPreviewOnly: Boolean
+    isPreviewOnly: Boolean,
+    onInputChanged: () -> Unit
 ) {
     var value by remember(control.id) { mutableFloatStateOf(0f) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
@@ -374,6 +392,7 @@ private fun AnalogPedalOrTriggerControl(
     val bg = Color(control.colorHex)
     val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
     val axis = control.axisY ?: control.axisX ?: DrivePadAxis.ACCELERATOR
+    val isHorizontal = sizePx.width > sizePx.height * 1.15f
 
     Box(
         modifier = Modifier
@@ -387,14 +406,20 @@ private fun AnalogPedalOrTriggerControl(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            val horiz = sizePx.width > sizePx.height * 1.15f
                             if (activePointerId == null) {
                                 val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
                                 if (down != null) {
                                     activePointerId = down.id
-                                    val v = PedalEngine.computeTravel(down.position.y, sizePx.height.toFloat())
+                                    val v = if (horiz) {
+                                        PedalEngine.computeHorizontalTravel(down.position.x, sizePx.width.toFloat())
+                                    } else {
+                                        PedalEngine.computeTravel(down.position.y, sizePx.height.toFloat())
+                                    }
                                     value = v
                                     accumulator.setControlAxes(control.id, mapOf(axis to v))
                                     haptics.tick(hapticsEnabled)
+                                    onInputChanged()
                                     down.consume()
                                 }
                             } else {
@@ -403,8 +428,13 @@ private fun AnalogPedalOrTriggerControl(
                                     activePointerId = null
                                     value = 0f
                                     accumulator.setControlAxes(control.id, mapOf(axis to 0f))
+                                    onInputChanged()
                                 } else {
-                                    val v = PedalEngine.computeTravel(tracked.position.y, sizePx.height.toFloat())
+                                    val v = if (horiz) {
+                                        PedalEngine.computeHorizontalTravel(tracked.position.x, sizePx.width.toFloat())
+                                    } else {
+                                        PedalEngine.computeTravel(tracked.position.y, sizePx.height.toFloat())
+                                    }
                                     value = v
                                     accumulator.setControlAxes(control.id, mapOf(axis to v))
                                     tracked.consume()
@@ -415,37 +445,69 @@ private fun AnalogPedalOrTriggerControl(
                 }
             )
     ) {
-        // Live analog fill from bottom
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(value.coerceIn(0f, 1f))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(accent.copy(alpha = 0.80f), accent.copy(alpha = 0.28f))
+        if (isHorizontal) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .fillMaxWidth(value.coerceIn(0f, 1f))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.80f))
+                        )
                     )
+            )
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = control.label,
+                    color = DrivePadColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
-        )
+                Text(
+                    text = "${(value * 100f).roundToInt()}%",
+                    color = DrivePadColors.TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else {
+            // Live analog fill from bottom
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(value.coerceIn(0f, 1f))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(accent.copy(alpha = 0.80f), accent.copy(alpha = 0.28f))
+                        )
+                    )
+            )
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(8.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "${(value * 100f).roundToInt()}%",
-                color = DrivePadColors.TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = control.label,
-                color = DrivePadColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "${(value * 100f).roundToInt()}%",
+                    color = DrivePadColors.TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = control.label,
+                    color = DrivePadColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -454,12 +516,17 @@ private fun AnalogPedalOrTriggerControl(
 private fun AnalogStickControl(
     control: ControlElement,
     accumulator: LiveControllerStateAccumulator,
-    isPreviewOnly: Boolean
+    stickSensitivity: Float,
+    stickDeadZone: Float,
+    isPreviewOnly: Boolean,
+    onInputChanged: () -> Unit
 ) {
     var knobX by remember { mutableFloatStateOf(0f) }
     var knobY by remember { mutableFloatStateOf(0f) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    val curSens = androidx.compose.runtime.rememberUpdatedState(stickSensitivity)
+    val curDz = androidx.compose.runtime.rememberUpdatedState(stickDeadZone)
 
     val accent = Color(control.accentColorHex)
     val bg = Color(control.colorHex)
@@ -480,16 +547,23 @@ private fun AnalogStickControl(
                             val event = awaitPointerEvent()
                             val cx = sizePx.width / 2f
                             val cy = sizePx.height / 2f
-                            val maxR = minOf(cx, cy) * 0.8f
+                            val maxR = minOf(cx, cy) * 0.68f
 
                             if (activePointerId == null) {
                                 val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
                                 if (down != null) {
                                     activePointerId = down.id
-                                    val out = AnalogStickEngine.computeStick(down.position.x - cx, down.position.y - cy, maxR)
+                                    val out = AnalogStickEngine.computeStick(
+                                        down.position.x - cx,
+                                        down.position.y - cy,
+                                        maxR,
+                                        deadZone = curDz.value,
+                                        sensitivity = curSens.value
+                                    )
                                     knobX = out.x
                                     knobY = out.y
                                     accumulator.setControlAxes(control.id, mapOf(axisX to out.x, axisY to out.y))
+                                    onInputChanged()
                                     down.consume()
                                 }
                             } else {
@@ -499,8 +573,15 @@ private fun AnalogStickControl(
                                     knobX = 0f
                                     knobY = 0f
                                     accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+                                    onInputChanged()
                                 } else {
-                                    val out = AnalogStickEngine.computeStick(tracked.position.x - cx, tracked.position.y - cy, maxR)
+                                    val out = AnalogStickEngine.computeStick(
+                                        tracked.position.x - cx,
+                                        tracked.position.y - cy,
+                                        maxR,
+                                        deadZone = curDz.value,
+                                        sensitivity = curSens.value
+                                    )
                                     knobX = out.x
                                     knobY = out.y
                                     accumulator.setControlAxes(control.id, mapOf(axisX to out.x, axisY to out.y))
@@ -534,7 +615,8 @@ private fun DPadControl(
     accumulator: LiveControllerStateAccumulator,
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
-    isPreviewOnly: Boolean
+    isPreviewOnly: Boolean,
+    onInputChanged: () -> Unit
 ) {
     var currentHat by remember { mutableIntStateOf(0x0F) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
@@ -568,6 +650,7 @@ private fun DPadControl(
                                     if (hat != currentHat) haptics.tick(hapticsEnabled)
                                     currentHat = hat
                                     accumulator.setDPadHat(hat)
+                                    onInputChanged()
                                     down.consume()
                                 }
                             } else {
@@ -576,11 +659,15 @@ private fun DPadControl(
                                     activePointerId = null
                                     currentHat = 0x0F
                                     accumulator.setDPadHat(0x0F)
+                                    onInputChanged()
                                 } else {
                                     val hat = AnalogStickEngine.computeDPadHat(tracked.position.x - cx, tracked.position.y - cy, minR)
-                                    if (hat != currentHat) haptics.tick(hapticsEnabled)
-                                    currentHat = hat
-                                    accumulator.setDPadHat(hat)
+                                    if (hat != currentHat) {
+                                        haptics.tick(hapticsEnabled)
+                                        currentHat = hat
+                                        accumulator.setDPadHat(hat)
+                                        onInputChanged()
+                                    }
                                     tracked.consume()
                                 }
                             }
@@ -613,18 +700,32 @@ private fun DPadControl(
 private fun TouchAreaControl(
     control: ControlElement,
     accumulator: LiveControllerStateAccumulator,
-    isPreviewOnly: Boolean
+    touchpadSensitivity: Float,
+    isPreviewOnly: Boolean,
+    onInputChanged: () -> Unit
 ) {
     var active by remember { mutableStateOf(false) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
     var lastPos by remember { mutableStateOf(Offset.Zero) }
+    var lastMoveNs by remember { mutableStateOf(0L) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    val curSens = androidx.compose.runtime.rememberUpdatedState(touchpadSensitivity)
 
     val accent = Color(control.accentColorHex)
     val bg = Color(control.colorHex)
     val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
     val axisX = control.axisX ?: DrivePadAxis.RIGHT_STICK_X
     val axisY = control.axisY ?: DrivePadAxis.RIGHT_STICK_Y
+
+    LaunchedEffect(active, isPreviewOnly) {
+        if (!active || isPreviewOnly) return@LaunchedEffect
+        while (active) {
+            delay(20L)
+            if (System.nanoTime() - lastMoveNs > 30_000_000L) {
+                accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -644,6 +745,7 @@ private fun TouchAreaControl(
                                     activePointerId = down.id
                                     active = true
                                     lastPos = down.position
+                                    lastMoveNs = System.nanoTime()
                                     down.consume()
                                 }
                             } else {
@@ -652,10 +754,13 @@ private fun TouchAreaControl(
                                     activePointerId = null
                                     active = false
                                     accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+                                    onInputChanged()
                                 } else {
-                                    val dx = ((tracked.position.x - lastPos.x) / (sizePx.width * 0.12f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                                    val dy = ((tracked.position.y - lastPos.y) / (sizePx.height * 0.12f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                    val sens = curSens.value.coerceIn(0.4f, 3.0f)
+                                    val dx = (((tracked.position.x - lastPos.x) / (sizePx.width * 0.12f).coerceAtLeast(1f)) * sens).coerceIn(-1f, 1f)
+                                    val dy = (((tracked.position.y - lastPos.y) / (sizePx.height * 0.12f).coerceAtLeast(1f)) * sens).coerceIn(-1f, 1f)
                                     lastPos = tracked.position
+                                    lastMoveNs = System.nanoTime()
                                     accumulator.setControlAxes(control.id, mapOf(axisX to dx, axisY to dy))
                                     tracked.consume()
                                 }
@@ -681,7 +786,8 @@ private fun GamepadButtonControl(
     accumulator: LiveControllerStateAccumulator,
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
-    isPreviewOnly: Boolean
+    isPreviewOnly: Boolean,
+    onInputChanged: () -> Unit
 ) {
     var pressed by remember { mutableStateOf(false) }
     var toggled by remember(control.id) { mutableStateOf(accumulator.isToggled(control.id)) }
@@ -715,6 +821,7 @@ private fun GamepadButtonControl(
                                     } else {
                                         accumulator.setControlButton(control.id, mask, true)
                                     }
+                                    onInputChanged()
                                     down.consume()
                                 }
                             } else {
@@ -724,6 +831,7 @@ private fun GamepadButtonControl(
                                     pressed = false
                                     if (!control.toggleMode) {
                                         accumulator.setControlButton(control.id, mask, false)
+                                        onInputChanged()
                                     }
                                 } else {
                                     tracked.consume()

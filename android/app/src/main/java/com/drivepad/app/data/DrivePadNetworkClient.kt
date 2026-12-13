@@ -9,12 +9,14 @@ import com.drivepad.app.protocol.DrivePadProtocolConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -27,7 +29,7 @@ import java.net.Socket
 /**
  * Dual-channel Wi-Fi transport:
  * 1) Reliable length-prefixed TCP channel for pairing, PIN verification, RTT ping/pong, and layout sync.
- * 2) Zero-allocation 60-120 Hz UDP input transmitter on Dispatchers.IO.
+ * 2) Zero-allocation 60-120 Hz UDP input transmitter on Dispatchers.IO with immediate event wakeup & auto-reconnect.
  */
 class DrivePadNetworkClient {
     private val _connectionStatus = MutableStateFlow<ConnectionStatus>(ConnectionStatus.Disconnected)
@@ -39,19 +41,36 @@ class DrivePadNetworkClient {
     private val _packetsSent = MutableStateFlow(0L)
     val packetsSent: StateFlow<Long> = _packetsSent.asStateFlow()
 
-    private var tcpSocket: Socket? = null
-    private var tcpOut: DataOutputStream? = null
-    private var udpSocket: DatagramSocket? = null
-    private var targetInetAddress: InetAddress? = null
-    private var targetUdpPort: Int = DrivePadProtocolConstants.DEFAULT_UDP_PORT
-    private var sessionId: Long = 0L
-    private var sequenceCounter: Long = 1L
+    @Volatile private var tcpSocket: Socket? = null
+    @Volatile private var tcpOut: DataOutputStream? = null
+    @Volatile private var udpSocket: DatagramSocket? = null
+    @Volatile private var targetInetAddress: InetAddress? = null
+    @Volatile private var targetUdpPort: Int = DrivePadProtocolConstants.DEFAULT_UDP_PORT
+    @Volatile private var sessionId: Long = 0L
+    @Volatile private var sequenceCounter: Long = 1L
+    @Volatile private var manualDisconnectRequested: Boolean = false
 
     private var tcpReaderJob: Job? = null
     private var pingJob: Job? = null
     private var udpLoopJob: Job? = null
+    private var reconnectJob: Job? = null
 
+    private val immediateSignal = Channel<Unit>(Channel.CONFLATED)
     private val codec = DrivePadPacketCodec()
+
+    private data class ConnectParams(
+        val scope: CoroutineScope,
+        val hostAddress: String,
+        val tcpPort: Int,
+        val deviceId: String,
+        val pin: String,
+        val activeLayoutProvider: () -> ControllerLayout,
+        val packetRateProvider: () -> Int,
+        val autoReconnectProvider: () -> Boolean,
+        val stateProvider: () -> DrivePadInputState
+    )
+
+    @Volatile private var lastConnectParams: ConnectParams? = null
 
     fun connect(
         scope: CoroutineScope,
@@ -59,18 +78,38 @@ class DrivePadNetworkClient {
         tcpPort: Int,
         deviceId: String,
         pin: String,
-        activeLayout: ControllerLayout,
-        packetRateHz: Int,
+        activeLayoutProvider: () -> ControllerLayout,
+        packetRateProvider: () -> Int,
+        autoReconnectProvider: () -> Boolean,
         stateProvider: () -> DrivePadInputState
     ) {
-        disconnect()
-        _connectionStatus.value = ConnectionStatus.Connecting(hostAddress)
+        val params = ConnectParams(
+            scope = scope,
+            hostAddress = hostAddress,
+            tcpPort = tcpPort,
+            deviceId = deviceId,
+            pin = pin,
+            activeLayoutProvider = activeLayoutProvider,
+            packetRateProvider = packetRateProvider,
+            autoReconnectProvider = autoReconnectProvider,
+            stateProvider = stateProvider
+        )
+        lastConnectParams = params
+        manualDisconnectRequested = false
+        reconnectJob?.cancel()
+        connectWithParams(params)
+    }
 
-        scope.launch(Dispatchers.IO) {
+    private fun connectWithParams(params: ConnectParams) {
+        disconnectInternal()
+        _connectionStatus.value = ConnectionStatus.Connecting(params.hostAddress)
+
+        params.scope.launch(Dispatchers.IO) {
             try {
                 val socket = Socket()
                 socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(hostAddress, tcpPort), 4000)
+                socket.keepAlive = true
+                socket.connect(InetSocketAddress(params.hostAddress, params.tcpPort), 4000)
                 tcpSocket = socket
                 val input = DataInputStream(socket.getInputStream())
                 val output = DataOutputStream(socket.getOutputStream())
@@ -78,11 +117,11 @@ class DrivePadNetworkClient {
 
                 val pairReq = JSONObject().apply {
                     put("type", "pair_request")
-                    put("deviceId", deviceId)
+                    put("deviceId", params.deviceId)
                     put("deviceName", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
                     put("deviceModel", Build.MODEL ?: "Android")
                     put("osVersion", "Android ${Build.VERSION.RELEASE}")
-                    put("pin", pin)
+                    put("pin", params.pin)
                 }
                 sendTcpJson(output, pairReq)
 
@@ -97,29 +136,36 @@ class DrivePadNetworkClient {
 
                 val assignedSession = response.optLong("sessionId", 0L)
                 val udpPort = response.optInt("udpPort", DrivePadProtocolConstants.DEFAULT_UDP_PORT)
-                val hostName = response.optString("hostName", hostAddress)
+                val hostName = response.optString("hostName", params.hostAddress)
 
                 sessionId = assignedSession
                 targetUdpPort = udpPort
-                targetInetAddress = InetAddress.getByName(hostAddress)
-                udpSocket = DatagramSocket()
+                targetInetAddress = InetAddress.getByName(params.hostAddress)
+                udpSocket = DatagramSocket().apply {
+                    runCatching { trafficClass = 0x10 } // IPTOS_LOWDELAY
+                }
 
                 _connectionStatus.value = ConnectionStatus.Connected(
                     hostName = hostName,
-                    hostAddress = hostAddress,
+                    hostAddress = params.hostAddress,
                     sessionId = assignedSession,
                     udpPort = udpPort
                 )
 
-                sendLayoutSync(activeLayout)
-                startTcpReader(scope, input)
-                startPingLoop(scope)
-                startUdpInputLoop(scope, packetRateHz, stateProvider)
+                sendLayoutSync(params.activeLayoutProvider())
+                startTcpReader(params.scope, input)
+                startPingLoop(params.scope)
+                startUdpInputLoop(params.scope, params.packetRateProvider, params.stateProvider)
             } catch (e: Exception) {
                 _connectionStatus.value = ConnectionStatus.Error(e.message ?: "Connection failed")
                 disconnectInternal()
+                scheduleAutoReconnectIfNeeded()
             }
         }
+    }
+
+    fun notifyInputChanged() {
+        immediateSignal.trySend(Unit)
     }
 
     fun sendLayoutSync(layout: ControllerLayout) {
@@ -148,6 +194,9 @@ class DrivePadNetworkClient {
     }
 
     fun disconnect() {
+        manualDisconnectRequested = true
+        reconnectJob?.cancel()
+        reconnectJob = null
         sendNeutralImmediate()
         runCatching {
             tcpOut?.let {
@@ -158,6 +207,31 @@ class DrivePadNetworkClient {
             }
         }
         disconnectInternal()
+        _connectionStatus.value = ConnectionStatus.Disconnected
+        _latencyMs.value = null
+    }
+
+    /**
+     * Synchronous disconnect used from Service.onTaskRemoved() when the user swipes the app from Recents.
+     */
+    fun disconnectBlocking() {
+        manualDisconnectRequested = true
+        reconnectJob?.cancel()
+        reconnectJob = null
+        val t = Thread {
+            runCatching { sendNeutralImmediate() }
+            runCatching {
+                tcpOut?.let {
+                    sendTcpJson(it, JSONObject().apply {
+                        put("type", "disconnect")
+                        put("reason", "app_removed_from_recents")
+                    })
+                }
+            }
+            disconnectInternal()
+        }
+        t.start()
+        runCatching { t.join(450L) }
         _connectionStatus.value = ConnectionStatus.Disconnected
         _latencyMs.value = null
     }
@@ -174,6 +248,20 @@ class DrivePadNetworkClient {
         tcpSocket = null
         tcpOut = null
         udpSocket = null
+    }
+
+    private fun scheduleAutoReconnectIfNeeded() {
+        if (manualDisconnectRequested) return
+        val params = lastConnectParams ?: return
+        if (!params.autoReconnectProvider()) return
+
+        reconnectJob?.cancel()
+        reconnectJob = params.scope.launch(Dispatchers.IO) {
+            delay(1800L)
+            if (!manualDisconnectRequested && _connectionStatus.value !is ConnectionStatus.Connected) {
+                connectWithParams(params)
+            }
+        }
     }
 
     private fun startTcpReader(scope: CoroutineScope, input: DataInputStream) {
@@ -193,6 +281,7 @@ class DrivePadNetworkClient {
                             }
                         }
                         "disconnect" -> {
+                            manualDisconnectRequested = true
                             _connectionStatus.value = ConnectionStatus.Error("Disconnected by Companion host")
                             disconnectInternal()
                             break
@@ -200,9 +289,10 @@ class DrivePadNetworkClient {
                     }
                 }
             } catch (_: Exception) {
-                if (_connectionStatus.value is ConnectionStatus.Connected) {
-                    _connectionStatus.value = ConnectionStatus.Error("Wi-Fi control channel lost")
+                if (!manualDisconnectRequested && _connectionStatus.value is ConnectionStatus.Connected) {
+                    _connectionStatus.value = ConnectionStatus.Error("Wi-Fi control channel lost — reconnecting...")
                     disconnectInternal()
+                    scheduleAutoReconnectIfNeeded()
                 }
             }
         }
@@ -224,10 +314,9 @@ class DrivePadNetworkClient {
 
     private fun startUdpInputLoop(
         scope: CoroutineScope,
-        packetRateHz: Int,
+        packetRateProvider: () -> Int,
         stateProvider: () -> DrivePadInputState
     ) {
-        val intervalMs = (1000L / packetRateHz.coerceIn(30, 120)).coerceAtLeast(8L)
         udpLoopJob = scope.launch(Dispatchers.IO) {
             val addr = targetInetAddress ?: return@launch
             val sock = udpSocket ?: return@launch
@@ -238,10 +327,11 @@ class DrivePadNetworkClient {
                 targetUdpPort
             )
             while (isActive) {
+                val startNs = System.nanoTime()
                 val state = stateProvider().copy(
                     sessionId = sessionId,
                     sequence = sequenceCounter++,
-                    timestampMicros = System.nanoTime() / 1_000L
+                    timestampMicros = startNs / 1_000L
                 )
                 val bytes = codec.encodeIntoReusableBuffer(state)
                 packet.setData(bytes, 0, DrivePadProtocolConstants.PACKET_SIZE)
@@ -249,7 +339,14 @@ class DrivePadNetworkClient {
                     sock.send(packet)
                     _packetsSent.value = _packetsSent.value + 1L
                 }
-                delay(intervalMs)
+
+                val hz = packetRateProvider().coerceIn(30, 120)
+                val periodMs = (1000L / hz).coerceAtLeast(8L)
+                val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+                val waitMs = (periodMs - elapsedMs).coerceAtLeast(2L)
+                withTimeoutOrNull(waitMs) {
+                    immediateSignal.receive()
+                }
             }
         }
     }

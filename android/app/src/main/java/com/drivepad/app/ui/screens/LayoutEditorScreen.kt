@@ -81,7 +81,9 @@ import com.drivepad.app.ui.theme.DrivePadColors
 import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private val COLOR_SWATCHES = listOf(
     0xFF141A24, 0xFF1E2636, 0xFF251519, 0xFF14261E, 0xFF2B2016, 0xFF2EC7F5, 0xFFF5A623, 0xFF32D583, 0xFFF2555A
@@ -259,7 +261,11 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     gyroSensor = viewModel.gyroSensor,
                     haptics = viewModel.haptics,
                     hapticsEnabled = settings.hapticFeedback,
-                    isPreviewOnly = false
+                    isPreviewOnly = false,
+                    stickSensitivity = settings.stickSensitivity,
+                    stickDeadZone = settings.stickDeadZone,
+                    touchpadSensitivity = settings.touchpadSensitivity,
+                    onInputChanged = { viewModel.notifyInputChanged() }
                 )
             } else {
                 EditorDragCanvas(
@@ -335,6 +341,31 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     onChange = { updateControl(selectedControl.copy(rotationDegrees = it)) },
                     onFinish = { flushPendingSaveNow() }
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(0f, -90f, 90f, 180f).forEach { deg ->
+                        FilterChip(
+                            selected = abs(selectedControl.rotationDegrees - deg) < 1f,
+                            onClick = { updateControl(selectedControl.copy(rotationDegrees = deg), immediateSave = true) },
+                            label = { Text("${deg.roundToInt()}°", fontSize = 11.sp) }
+                        )
+                    }
+                    OutlinedButton(onClick = {
+                        updateControl(
+                            selectedControl.copy(
+                                width = selectedControl.height.coerceIn(0.05f, 0.75f),
+                                height = selectedControl.width.coerceIn(0.06f, 0.90f),
+                                rotationDegrees = 0f
+                            ),
+                            immediateSave = true
+                        )
+                    }) {
+                        Text("Swap W ↔ H", fontSize = 11.sp)
+                    }
+                }
                 EditorSlider(
                     label = "Opacity (${(selectedControl.opacity * 100).roundToInt()}%)",
                     value = selectedControl.opacity,
@@ -523,14 +554,27 @@ private fun EditorDragCanvas(
                                 },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    rawX = (rawX + dragAmount.x / currentCanvasW).coerceIn(0.04f, 0.96f)
-                                    rawY = (rawY + dragAmount.y / currentCanvasH).coerceIn(0.05f, 0.95f)
-                                    val step = currentGridStep
-                                    val nx = if (currentSnap) ((rawX / step).roundToInt() * step).coerceIn(0.04f, 0.96f) else rawX
-                                    val ny = if (currentSnap) ((rawY / step).roundToInt() * step).coerceIn(0.05f, 0.95f) else rawY
-                                    onUpdateControl(latestControl.copy(x = nx, y = ny))
+                                    // Convert dragAmount from rotated control space back into canvas space
+                                    val rad = Math.toRadians(latestControl.rotationDegrees.toDouble())
+                                    val cosA = cos(rad).toFloat()
+                                    val sinA = sin(rad).toFloat()
+                                    val canvasDx = dragAmount.x * cosA - dragAmount.y * sinA
+                                    val canvasDy = dragAmount.x * sinA + dragAmount.y * cosA
+
+                                    rawX = (rawX + canvasDx / currentCanvasW).coerceIn(0.04f, 0.96f)
+                                    rawY = (rawY + canvasDy / currentCanvasH).coerceIn(0.05f, 0.95f)
+                                    // Always move smoothly at 60-120fps during drag; snap on release if enabled
+                                    onUpdateControl(latestControl.copy(x = rawX, y = rawY))
                                 },
-                                onDragEnd = { onInteractingChanged(false) },
+                                onDragEnd = {
+                                    if (currentSnap) {
+                                        val step = currentGridStep
+                                        val nx = ((rawX / step).roundToInt() * step).coerceIn(0.04f, 0.96f)
+                                        val ny = ((rawY / step).roundToInt() * step).coerceIn(0.05f, 0.95f)
+                                        onUpdateControl(latestControl.copy(x = nx, y = ny))
+                                    }
+                                    onInteractingChanged(false)
+                                },
                                 onDragCancel = { onInteractingChanged(false) }
                             )
                         },
@@ -549,7 +593,7 @@ private fun EditorDragCanvas(
             }
         }
 
-        // Direct On-Canvas Resize Handles for the Selected Control (non-rotated bounding overlay)
+        // Direct On-Canvas Resize Handles aligned with the selected control's rotation
         if (selected != null) {
             key("handles_${selected.id}") {
                 val latestSelected by rememberUpdatedState(selected)
@@ -558,56 +602,86 @@ private fun EditorDragCanvas(
                 val cxPx = selected.x * wPx
                 val cyPx = selected.y * hPx
                 val handleSizePx = with(density) { 22.dp.toPx() }
+                val rad = Math.toRadians(selected.rotationDegrees.toDouble())
+                val cosA = cos(rad).toFloat()
+                val sinA = sin(rad).toFloat()
+
+                fun rotatedPoint(localX: Float, localY: Float): Pair<Int, Int> {
+                    val rx = cxPx + localX * cosA - localY * sinA
+                    val ry = cyPx + localX * sinA + localY * cosA
+                    return rx.roundToInt() to ry.roundToInt()
+                }
+
+                val rightPos = rotatedPoint(sw / 2f, 0f)
+                val bottomPos = rotatedPoint(0f, sh / 2f)
+                val cornerPos = rotatedPoint(sw / 2f, sh / 2f)
 
                 // Right-edge Width Resize Handle
                 ResizeHandle(
                     keyId = "rw_${selected.id}",
-                    centerX = (cxPx + sw / 2f).roundToInt(),
-                    centerY = cyPx.roundToInt(),
+                    centerX = rightPos.first,
+                    centerY = rightPos.second,
                     handleSizePx = handleSizePx,
                     onStart = { onInteractingChanged(true) },
                     onEnd = { onInteractingChanged(false) },
-                    onDelta = { dx, _ ->
+                    onDelta = { dx, dy ->
                         val cur = latestSelected
-                        val newW = (cur.width + dx / currentCanvasW).coerceIn(0.05f, 0.75f)
+                        val r = Math.toRadians(cur.rotationDegrees.toDouble())
+                        val c = cos(r).toFloat()
+                        val s = sin(r).toFloat()
+                        val localDx = dx * c + dy * s
+                        val newW = (cur.width + localDx / currentCanvasW).coerceIn(0.05f, 0.75f)
                         val actualDw = newW - cur.width
-                        val newX = (cur.x + actualDw / 2f).coerceIn(0.04f, 0.96f)
-                        onUpdateControl(cur.copy(width = newW, x = newX))
+                        val newX = (cur.x + (actualDw * c) / 2f).coerceIn(0.04f, 0.96f)
+                        val newY = (cur.y + (actualDw * s) / 2f).coerceIn(0.05f, 0.95f)
+                        onUpdateControl(cur.copy(width = newW, x = newX, y = newY))
                     }
                 )
 
                 // Bottom-edge Height Resize Handle
                 ResizeHandle(
                     keyId = "bh_${selected.id}",
-                    centerX = cxPx.roundToInt(),
-                    centerY = (cyPx + sh / 2f).roundToInt(),
+                    centerX = bottomPos.first,
+                    centerY = bottomPos.second,
                     handleSizePx = handleSizePx,
                     onStart = { onInteractingChanged(true) },
                     onEnd = { onInteractingChanged(false) },
-                    onDelta = { _, dy ->
+                    onDelta = { dx, dy ->
                         val cur = latestSelected
-                        val newH = (cur.height + dy / currentCanvasH).coerceIn(0.06f, 0.90f)
+                        val r = Math.toRadians(cur.rotationDegrees.toDouble())
+                        val c = cos(r).toFloat()
+                        val s = sin(r).toFloat()
+                        val localDy = -dx * s + dy * c
+                        val newH = (cur.height + localDy / currentCanvasH).coerceIn(0.06f, 0.90f)
                         val actualDh = newH - cur.height
-                        val newY = (cur.y + actualDh / 2f).coerceIn(0.05f, 0.95f)
-                        onUpdateControl(cur.copy(height = newH, y = newY))
+                        val newX = (cur.x - (actualDh * s) / 2f).coerceIn(0.04f, 0.96f)
+                        val newY = (cur.y + (actualDh * c) / 2f).coerceIn(0.05f, 0.95f)
+                        onUpdateControl(cur.copy(height = newH, x = newX, y = newY))
                     }
                 )
 
                 // Bottom-Right Corner Resize Handle (Width + Height)
                 ResizeHandle(
                     keyId = "br_${selected.id}",
-                    centerX = (cxPx + sw / 2f).roundToInt(),
-                    centerY = (cyPx + sh / 2f).roundToInt(),
+                    centerX = cornerPos.first,
+                    centerY = cornerPos.second,
                     handleSizePx = handleSizePx,
                     accent = DrivePadColors.AccentCyan,
                     onStart = { onInteractingChanged(true) },
                     onEnd = { onInteractingChanged(false) },
                     onDelta = { dx, dy ->
                         val cur = latestSelected
-                        val newW = (cur.width + dx / currentCanvasW).coerceIn(0.05f, 0.75f)
-                        val newH = (cur.height + dy / currentCanvasH).coerceIn(0.06f, 0.90f)
-                        val newX = (cur.x + (newW - cur.width) / 2f).coerceIn(0.04f, 0.96f)
-                        val newY = (cur.y + (newH - cur.height) / 2f).coerceIn(0.05f, 0.95f)
+                        val r = Math.toRadians(cur.rotationDegrees.toDouble())
+                        val c = cos(r).toFloat()
+                        val s = sin(r).toFloat()
+                        val localDx = dx * c + dy * s
+                        val localDy = -dx * s + dy * c
+                        val newW = (cur.width + localDx / currentCanvasW).coerceIn(0.05f, 0.75f)
+                        val newH = (cur.height + localDy / currentCanvasH).coerceIn(0.06f, 0.90f)
+                        val dw = newW - cur.width
+                        val dh = newH - cur.height
+                        val newX = (cur.x + (dw * c - dh * s) / 2f).coerceIn(0.04f, 0.96f)
+                        val newY = (cur.y + (dw * s + dh * c) / 2f).coerceIn(0.05f, 0.95f)
                         onUpdateControl(cur.copy(width = newW, height = newH, x = newX, y = newY))
                     }
                 )

@@ -204,6 +204,8 @@ public sealed class Win32SendInputBackend : IControllerBackend
     private bool _rightMouseDown;
     private int _pwmPhase;
     private int _emittedMouseSteerPixels;
+    private float _mouseLookAccumX;
+    private float _mouseLookAccumY;
 
     private CancellationTokenSource? _tickCts;
     private Task? _tickTask;
@@ -217,6 +219,8 @@ public sealed class Win32SendInputBackend : IControllerBackend
             _rightMouseDown = false;
             _pwmPhase = 0;
             _emittedMouseSteerPixels = 0;
+            _mouseLookAccumX = 0f;
+            _mouseLookAccumY = 0f;
             _status = new BackendStatus.Active("Win32 SendInput Keyboard & Mouse Bridge active (no extra driver required)");
         }
 
@@ -382,17 +386,20 @@ public sealed class Win32SendInputBackend : IControllerBackend
                     }
                 }
 
-                // Right Stick -> Smooth Mouse Look
+                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look
                 if (emitMouse && mapping.RightStickMouseLookEnabled)
                 {
-                    if (MathF.Abs(state.RightStickX) > 0.08f)
-                    {
-                        dxInt += (int)MathF.Round(state.RightStickX * 12.0f);
-                    }
-                    if (MathF.Abs(state.RightStickY) > 0.08f)
-                    {
-                        dyInt += (int)MathF.Round(state.RightStickY * 12.0f);
-                    }
+                    float dz = Math.Clamp(mapping.RightStickDeadZone, 0f, 0.30f);
+                    float sens = Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
+                    _mouseLookAccumX += ComputePrecisionMouseDelta(state.RightStickX, dz, sens);
+                    _mouseLookAccumY += ComputePrecisionMouseDelta(state.RightStickY, dz, sens);
+
+                    int moveX = (int)MathF.Truncate(_mouseLookAccumX);
+                    int moveY = (int)MathF.Truncate(_mouseLookAccumY);
+                    _mouseLookAccumX -= moveX;
+                    _mouseLookAccumY -= moveY;
+                    dxInt += moveX;
+                    dyInt += moveY;
                 }
 
                 // Triggers -> Right/Left Mouse Clicks
@@ -408,6 +415,11 @@ public sealed class Win32SendInputBackend : IControllerBackend
                 int step = Math.Clamp(diff, -12, 12);
                 _emittedMouseSteerPixels += step;
                 dxInt += step;
+            }
+            else
+            {
+                _mouseLookAccumX = 0f;
+                _mouseLookAccumY = 0f;
             }
 
             toPress = desiredKeys.Where(k => !_heldKeys.Contains(k)).ToList();
@@ -434,6 +446,15 @@ public sealed class Win32SendInputBackend : IControllerBackend
             if (rightMouseChange.HasValue) Win32SendInputNative.SendMouseButton(isLeft: false, down: rightMouseChange.Value);
             if (dxInt != 0 || dyInt != 0) Win32SendInputNative.SendRelativeMouseMove(dxInt, dyInt);
         }
+    }
+
+    private static float ComputePrecisionMouseDelta(float axis, float deadZone, float maxPixelsPerTick)
+    {
+        float mag = MathF.Abs(axis);
+        if (mag <= deadZone) return 0f;
+        float rescaled = Math.Clamp((mag - deadZone) / Math.Max(0.05f, 1.0f - deadZone), 0f, 1f);
+        float curved = 0.45f * rescaled + 0.55f * (rescaled * rescaled);
+        return MathF.CopySign(curved * maxPixelsPerTick, axis);
     }
 
     private void ReleaseAllInputs()

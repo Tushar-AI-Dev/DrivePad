@@ -16,6 +16,10 @@ public final class CompanionCoordinator: ObservableObject {
     @Published public private(set) var lastErrorMessage: String?
     @Published public private(set) var localIPAddresses: [String] = []
     @Published public private(set) var eventLog: [String] = []
+    @Published public private(set) var availableUpdate: MacUpdateInfo?
+    @Published public private(set) var isCheckingUpdate: Bool = false
+    @Published public private(set) var isInstallingUpdate: Bool = false
+    @Published public private(set) var updateStatusMessage: String?
 
     @Published public var settings: CompanionServerSettings
     @Published public var mappingProfiles: [ControllerMappingProfile]
@@ -93,6 +97,40 @@ public final class CompanionCoordinator: ObservableObject {
 
         await connectSelectedBackend()
         refreshSystemControllers()
+        Task { await checkForUpdates(silent: true) }
+    }
+
+    public func checkForUpdates(silent: Bool = false) async {
+        guard !isCheckingUpdate, !isInstallingUpdate else { return }
+        isCheckingUpdate = true
+        if !silent { updateStatusMessage = "Checking GitHub Releases..." }
+        do {
+            let info = try await MacAppUpdater.checkForUpdate()
+            availableUpdate = info
+            if info.isUpdateAvailable {
+                updateStatusMessage = "Update \(info.releaseTag) available (current v\(info.currentVersion))."
+            } else if !silent {
+                updateStatusMessage = "Up to date (v\(info.currentVersion))."
+            }
+        } catch {
+            if !silent {
+                updateStatusMessage = "Update check failed: \(error.localizedDescription)"
+            }
+        }
+        isCheckingUpdate = false
+    }
+
+    public func installAvailableUpdate() async {
+        guard let info = availableUpdate, info.isUpdateAvailable, !isInstallingUpdate else { return }
+        isInstallingUpdate = true
+        updateStatusMessage = "Downloading \(info.releaseTag)..."
+        do {
+            let msg = try await MacAppUpdater.downloadAndInstall(info: info)
+            updateStatusMessage = msg
+        } catch {
+            updateStatusMessage = "Update failed: \(error.localizedDescription)"
+        }
+        isInstallingUpdate = false
     }
 
     public func stopServices() async {

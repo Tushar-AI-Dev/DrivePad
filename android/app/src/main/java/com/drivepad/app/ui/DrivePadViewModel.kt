@@ -1,11 +1,14 @@
 package com.drivepad.app.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.drivepad.app.data.AppUpdateInfo
+import com.drivepad.app.data.AppUpdater
 import com.drivepad.app.data.DeviceDiscoveryManager
-import com.drivepad.app.data.DrivePadNetworkClient
 import com.drivepad.app.data.DrivePadRepository
+import com.drivepad.app.data.DrivePadSessionHolder
 import com.drivepad.app.data.LayoutJsonCodec
 import com.drivepad.app.domain.model.AppSettings
 import com.drivepad.app.domain.model.ConnectionStatus
@@ -16,8 +19,8 @@ import com.drivepad.app.domain.model.PresetFactory
 import com.drivepad.app.input.GyroscopeSteeringSensor
 import com.drivepad.app.input.HapticFeedbackController
 import com.drivepad.app.input.LiveControllerStateAccumulator
-import com.drivepad.app.protocol.DrivePadInputState
 import com.drivepad.app.protocol.DrivePadProtocolConstants
+import com.drivepad.app.service.DrivePadConnectionService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,9 +33,9 @@ import kotlinx.coroutines.launch
 class DrivePadViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DrivePadRepository(application)
     private val discoveryManager = DeviceDiscoveryManager(application)
-    private val networkClient = DrivePadNetworkClient()
+    private val networkClient = DrivePadSessionHolder.networkClient
 
-    val stateAccumulator = LiveControllerStateAccumulator()
+    val stateAccumulator: LiveControllerStateAccumulator = DrivePadSessionHolder.stateAccumulator
     val gyroSensor = GyroscopeSteeringSensor(application)
     val haptics = HapticFeedbackController(application)
 
@@ -73,6 +76,21 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
     private val _isGameplayActive = MutableStateFlow(false)
     val isGameplayActive: StateFlow<Boolean> = _isGameplayActive.asStateFlow()
 
+    private val _updateInfo = MutableStateFlow<AppUpdateInfo?>(null)
+    val updateInfo: StateFlow<AppUpdateInfo?> = _updateInfo.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate: StateFlow<Boolean> = _isDownloadingUpdate.asStateFlow()
+
+    private val _updateProgress = MutableStateFlow(0f)
+    val updateProgress: StateFlow<Float> = _updateProgress.asStateFlow()
+
+    private val _updateStatusMessage = MutableStateFlow<String?>(null)
+    val updateStatusMessage: StateFlow<String?> = _updateStatusMessage.asStateFlow()
+
     @Volatile
     private var activeInputFlags: Int = 0
 
@@ -84,7 +102,21 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
             _manualTcpPort.value = port.toString()
             _pairingPin.value = pin
         }
+
+        // Keep Foreground Service synchronized with connection state so switching apps never drops Wi-Fi pairing.
+        viewModelScope.launch {
+            connectionStatus.collect { status ->
+                val app = getApplication<Application>()
+                when (status) {
+                    is ConnectionStatus.Connected -> DrivePadConnectionService.start(app, status.hostName)
+                    is ConnectionStatus.Disconnected -> DrivePadConnectionService.stop(app)
+                    else -> Unit
+                }
+            }
+        }
+
         discoveryManager.startDiscovery(viewModelScope)
+        checkForUpdates(silent = true)
     }
 
     fun setManualHostIp(ip: String) {
@@ -106,6 +138,10 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         activeInputFlags = f
     }
 
+    fun notifyInputChanged() {
+        networkClient.notifyInputChanged()
+    }
+
     fun connectToHost(hostIp: String, tcpPort: Int, pin: String) {
         val cleanIp = hostIp.trim()
         if (cleanIp.isEmpty()) return
@@ -122,8 +158,9 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
                 tcpPort = tcpPort,
                 deviceId = deviceId,
                 pin = pin.trim(),
-                activeLayout = activeLayout.value,
-                packetRateHz = settings.value.packetRateHz,
+                activeLayoutProvider = { activeLayout.value },
+                packetRateProvider = { settings.value.packetRateHz },
+                autoReconnectProvider = { settings.value.autoReconnect },
                 stateProvider = {
                     stateAccumulator.buildSnapshot(
                         sessionId = 0L,
@@ -138,7 +175,10 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
 
     fun disconnect() {
         stateAccumulator.clearAll()
-        networkClient.disconnect()
+        viewModelScope.launch(Dispatchers.IO) {
+            networkClient.disconnect()
+        }
+        DrivePadConnectionService.stop(getApplication())
     }
 
     fun selectLayout(layoutId: String) {
@@ -216,7 +256,53 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         haptics.click(settings.value.hapticFeedback)
     }
 
+    fun checkForUpdates(silent: Boolean = false) {
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            if (!silent) _updateStatusMessage.value = "Checking GitHub Releases..."
+            val res = AppUpdater.checkForUpdate(getApplication())
+            res.onSuccess { info ->
+                _updateInfo.value = info
+                _updateStatusMessage.value = if (info.isUpdateAvailable) {
+                    "Update ${info.releaseTag} available (current v${info.currentVersion})"
+                } else if (!silent) {
+                    "You are on the latest version (v${info.currentVersion})"
+                } else {
+                    null
+                }
+            }.onFailure { err ->
+                if (!silent) {
+                    _updateStatusMessage.value = "Update check failed: ${err.message}"
+                }
+            }
+            _isCheckingUpdate.value = false
+        }
+    }
+
+    fun downloadAndInstallUpdate(context: Context) {
+        val info = _updateInfo.value ?: return
+        if (_isDownloadingUpdate.value || info.apkDownloadUrl.isBlank()) return
+
+        viewModelScope.launch {
+            _isDownloadingUpdate.value = true
+            _updateProgress.value = 0f
+            _updateStatusMessage.value = "Downloading ${info.releaseTag}..."
+            val res = AppUpdater.downloadApk(context, info.apkDownloadUrl) { p ->
+                _updateProgress.value = p
+            }
+            res.onSuccess { apk ->
+                _updateStatusMessage.value = "Launching Android installer..."
+                AppUpdater.installApk(context, apk)
+            }.onFailure { err ->
+                _updateStatusMessage.value = "Download failed: ${err.message}"
+            }
+            _isDownloadingUpdate.value = false
+        }
+    }
+
     fun onAppPaused() {
+        // Safely neutralize inputs when app goes to background, WITHOUT dropping the paired Wi-Fi connection.
         stateAccumulator.clearAll()
         viewModelScope.launch(Dispatchers.IO) {
             networkClient.sendNeutralImmediate()
@@ -227,7 +313,8 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         super.onCleared()
         discoveryManager.stopDiscovery()
-        networkClient.disconnect()
+        // Do NOT disconnect networkClient here if user only rotated/backgrounded;
+        // DrivePadConnectionService.onTaskRemoved() disconnects cleanly when removed from Recents.
         gyroSensor.stop()
     }
 }

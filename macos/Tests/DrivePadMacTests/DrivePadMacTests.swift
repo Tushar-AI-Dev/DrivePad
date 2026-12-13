@@ -139,4 +139,11 @@ final class DrivePadMacTests: XCTestCase {
         await backend.disconnect()
         XCTAssertEqual(backend.getStatus(), .disconnected)
     }
+
+    func testMacAppUpdaterVersionComparison() {
+        XCTAssertTrue(MacAppUpdater.isNewerVersion(candidate: "1.0.10", current: "1.0.9"))
+        XCTAssertFalse(MacAppUpdater.isNewerVersion(candidate: "1.0.9", current: "1.0.9"))
+        XCTAssertTrue(MacAppUpdater.isNewerVersion(candidate: "2.0.0", current: "1.9.9"))
+        XCTAssertFalse(MacAppUpdater.isNewerVersion(candidate: "1.0.8", current: "1.0.9"))
+    }
 }

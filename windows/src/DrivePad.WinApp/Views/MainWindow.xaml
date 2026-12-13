@@ -27,7 +27,7 @@
                         <TextBlock Text="DRIVEPAD"
                                    FontSize="15" FontWeight="Heavy"
                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="Windows Companion"
+                        <TextBlock Text="{Binding SidebarSubtitle}"
                                    FontSize="11"
                                    Foreground="{StaticResource TextMutedBrush}" />
                     </StackPanel>

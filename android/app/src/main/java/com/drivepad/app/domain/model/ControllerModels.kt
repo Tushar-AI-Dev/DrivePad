@@ -13,7 +13,8 @@ enum class ControllerPresetId(
     PLAYSTATION("playstation", "PlayStation Controller", "DualSense-style Cross/Circle/Square/Triangle & sticks", "Console"),
     GENERIC("generic", "Generic Gamepad", "Universal 4-face-button gamepad for any PC title", "Universal"),
     RACING("racing", "Racing Controller", "Wide steering wheel, throttle/brake pedals & paddle shifts", "Simulation"),
-    ETS2("ets2", "ETS2 Truck Simulator", "Flagship truck cockpit: 900° wheel, pedals, gears, blinkers & retarder", "Flagship"),
+    ETS2("ets2", "ETS2 Truck Simulator", "Full truck cockpit: 450° wheel, pedals, gears, blinkers & retarder", "Flagship"),
+    ETS2_STEERING("ets2_steering", "ETS2 Steering Pro", "Extra-large 1:1 linear wheel & spacious ETS2 driving controls", "Flagship"),
     FPS("fps", "FPS Controller", "Dual thumbsticks, ADS/Fire triggers, reload, crouch & sprint", "Action"),
     PLATFORMER("platformer", "Platformer Controller", "Crisp 8-way D-pad, jump/dash/attack face buttons", "Arcade"),
     MINIMAL("minimal", "Minimal Joystick", "Clean single stick + primary action buttons", "Minimal"),
@@ -54,10 +55,10 @@ data class SteeringConfig(
     val mode: SteeringMode = SteeringMode.RELATIVE,
     val maxRotationDegrees: Float = 450f,
     val sensitivity: Float = 1.0f,
-    val deadZone: Float = 0.03f,
+    val deadZone: Float = 0.02f,
     val responseCurve: ResponseCurve = ResponseCurve.SMOOTH,
     val returnToCenterEnabled: Boolean = true,
-    val returnToCenterSpeed: Float = 2.8f,
+    val returnToCenterSpeed: Float = 3.2f,
     val gyroSteeringEnabled: Boolean = false,
     val gyroSensitivity: Float = 1.2f
 )
@@ -123,8 +124,11 @@ sealed interface ConnectionStatus {
 data class AppSettings(
     val hapticFeedback: Boolean = true,
     val keepScreenAwake: Boolean = true,
-    val packetRateHz: Int = 100,
+    val packetRateHz: Int = 120,
     val gyroDeadZone: Float = 0.02f,
+    val stickSensitivity: Float = 1.25f,
+    val stickDeadZone: Float = 0.05f,
+    val touchpadSensitivity: Float = 1.15f,
     val autoReconnect: Boolean = true,
     val showTelemetryOverlay: Boolean = true,
     val preferredOrientation: LayoutOrientation = LayoutOrientation.LANDSCAPE

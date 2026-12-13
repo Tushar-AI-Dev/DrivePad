@@ -1,6 +1,8 @@
 package com.drivepad.app
 
+import com.drivepad.app.data.AppUpdater
 import com.drivepad.app.domain.model.ControllerPresetId
+import org.junit.Assert.assertFalse
 import com.drivepad.app.domain.model.PresetFactory
 import com.drivepad.app.domain.model.ResponseCurve
 import com.drivepad.app.domain.model.SteeringConfig
@@ -89,9 +91,9 @@ class DrivePadCoreUnitTest {
     }
 
     @Test
-    fun allNinePresetsHaveValidUniqueControls() {
+    fun allPresetsHaveValidUniqueControls() {
         val layouts = PresetFactory.allDefaultLayouts()
-        assertEquals(9, layouts.size)
+        assertEquals(ControllerPresetId.entries.size, layouts.size)
         ControllerPresetId.entries.forEach { preset ->
             val found = layouts.first { it.presetId == preset }
             assertTrue("Preset ${preset.title} must have controls", found.controls.isNotEmpty())
@@ -99,5 +101,22 @@ class DrivePadCoreUnitTest {
         val stick = AnalogStickEngine.computeStick(50f, 0f, 100f, deadZone = 0.1f)
         assertTrue(stick.x > 0.4f)
         assertEquals(0f, stick.y, 0.0001f)
+
+        val horizRight = PedalEngine.computeHorizontalTravel(localX = 180f, widthPx = 200f)
+        val horizLeft = PedalEngine.computeHorizontalTravel(localX = 10f, widthPx = 200f)
+        assertTrue(horizRight > 0.8f)
+        assertTrue(horizLeft < 0.05f)
+    }
+
+    @Test
+    fun updaterVersionComparisonAndStickSensitivity() {
+        assertTrue(AppUpdater.isNewerVersion("1.0.10", "1.0.9"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.9", "1.0.9"))
+        assertTrue(AppUpdater.isNewerVersion("2.0.0", "1.9.9"))
+        assertFalse(AppUpdater.isNewerVersion("1.0.8", "1.0.9"))
+
+        val base = AnalogStickEngine.computeStick(40f, 0f, 100f, deadZone = 0.05f, sensitivity = 1.0f)
+        val boosted = AnalogStickEngine.computeStick(40f, 0f, 100f, deadZone = 0.05f, sensitivity = 1.5f)
+        assertTrue("Expected boosted sensitivity output > base output", boosted.x > base.x)
     }
 }

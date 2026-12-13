@@ -12,6 +12,11 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource SecondaryButtonStyle}"
+                            Content="{Binding CheckUpdatesButtonText}"
+                            IsEnabled="{Binding IsNotCheckingUpdate}"
+                            Command="{Binding CheckUpdatesCommand}"
+                            Margin="0,0,10,0" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}"
                             Content="Send Test Pulse"
                             Command="{Binding SendTestPulseCommand}"
                             Margin="0,0,10,0" />
@@ -20,6 +25,22 @@
                             Command="{Binding ToggleServerCommand}" />
                 </StackPanel>
             </DockPanel>
+
+            <!-- Direct In-App Update Banner -->
+            <Border Visibility="{Binding UpdateBannerVisibility}"
+                    Background="#1F2EC7F5" BorderBrush="#552EC7F5" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonStyle}"
+                            Content="{Binding UpdateButtonText}"
+                            IsEnabled="{Binding IsNotUpdatingApp}"
+                            Command="{Binding ApplyUpdateCommand}"
+                            VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding UpdateBannerTitle}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" />
+                        <TextBlock Text="{Binding UpdateBannerDetail}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
             <!-- Error Banner -->
             <Border Visibility="{Binding ErrorBannerVisibility}"

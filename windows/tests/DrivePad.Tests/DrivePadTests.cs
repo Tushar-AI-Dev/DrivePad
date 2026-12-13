@@ -262,4 +262,14 @@ public sealed class DrivePadTests
         Assert.Equal(0.90f, received.Accelerator, 3);
         Assert.True(received.IsPressed(DrivePadButton.Horn));
     }
+
+    [Fact]
+    public void UpdaterVersionComparisonAndPresetRecommendation()
+    {
+        Assert.True(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("1.0.10", "1.0.9"));
+        Assert.False(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("1.0.9", "1.0.9"));
+        Assert.True(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("2.0.0", "1.9.9"));
+        Assert.False(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("1.0.8", "1.0.9"));
+        Assert.Equal("ets2_default", CompanionCoordinator.RecommendedProfileIdForPreset("ets2_steering"));
+    }
 }

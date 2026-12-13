@@ -80,6 +80,10 @@
                     <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
                               Content="Map Right Stick to Mouse Look"
                               IsChecked="{Binding RightStickMouseLookEnabled}" />
+                    <StackPanel Orientation="Horizontal" Margin="22,2,0,6">
+                        <TextBlock Text="{Binding RightStickMouseSensLabel}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Width="240" VerticalAlignment="Center" />
+                        <Slider Minimum="2" Maximum="18" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding RightStickMouseSensitivity}" Width="180" VerticalAlignment="Center" />
+                    </StackPanel>
                     <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
                               Content="Map LT / RT Triggers to Right / Left Mouse Clicks"
                               IsChecked="{Binding TriggersAsMouseClicks}" />

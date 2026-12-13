@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,16 +22,26 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.drivepad.app.data.AppUpdater
 import com.drivepad.app.domain.model.LayoutOrientation
 import com.drivepad.app.ui.DrivePadViewModel
 import com.drivepad.app.ui.theme.DrivePadColors
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(viewModel: DrivePadViewModel) {
     val settings by viewModel.settings.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
+    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
+    val updateProgress by viewModel.updateProgress.collectAsState()
+    val updateStatusMessage by viewModel.updateStatusMessage.collectAsState()
+    val context = LocalContext.current
+    val currentVer = AppUpdater.getCurrentVersionName(context)
 
     LazyColumn(
         modifier = Modifier
@@ -76,6 +89,43 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
                 ) {
                     viewModel.updateSettings(settings.copy(showTelemetryOverlay = it))
                 }
+                Spacer(Modifier.height(10.dp))
+                SettingSwitchRow(
+                    title = "Auto-Reconnect on Wi-Fi Drop",
+                    subtitle = "Stays connected across app switches; goes offline only when removed from Recents",
+                    checked = settings.autoReconnect
+                ) {
+                    viewModel.updateSettings(settings.copy(autoReconnect = it))
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Text("Stick & Touchpad Sensitivity", fontWeight = FontWeight.Bold, color = DrivePadColors.TextPrimary)
+                Text("Tune analog stick responsiveness & camera look speed", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Spacer(Modifier.height(8.dp))
+
+                Text("Analog Stick Sensitivity: ${String.format("%.2fx", settings.stickSensitivity)}", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.stickSensitivity.coerceIn(0.6f, 2.0f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(stickSensitivity = it)) },
+                    valueRange = 0.6f..2.0f
+                )
+
+                Text("Stick Dead Zone: ${(settings.stickDeadZone * 100f).roundToInt()}%", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.stickDeadZone.coerceIn(0f, 0.20f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(stickDeadZone = it)) },
+                    valueRange = 0f..0.20f
+                )
+
+                Text("Touchpad Look Sensitivity: ${String.format("%.2fx", settings.touchpadSensitivity)}", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.touchpadSensitivity.coerceIn(0.5f, 2.5f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(touchpadSensitivity = it)) },
+                    valueRange = 0.5f..2.5f
+                )
             }
         }
 
@@ -119,6 +169,39 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { viewModel.calibrateGyro() }) {
                     Text("Calibrate Gyro Center")
+                }
+            }
+        }
+
+        item {
+            SectionCard {
+                Text("App Updates (Current v$currentVer)", fontWeight = FontWeight.Bold, color = DrivePadColors.TextPrimary)
+                Text(
+                    text = updateStatusMessage ?: "Check GitHub Releases and install updates directly without manual browser downloads.",
+                    fontSize = 12.sp,
+                    color = DrivePadColors.TextSecondary
+                )
+                Spacer(Modifier.height(8.dp))
+                if (isDownloadingUpdate) {
+                    LinearProgressIndicator(
+                        progress = { updateProgress },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { viewModel.checkForUpdates(silent = false) },
+                            enabled = !isCheckingUpdate
+                        ) {
+                            Text(if (isCheckingUpdate) "Checking..." else "Check for Updates")
+                        }
+                        val avail = updateInfo
+                        if (avail != null && avail.isUpdateAvailable) {
+                            Button(onClick = { viewModel.downloadAndInstallUpdate(context) }) {
+                                Text("Install ${avail.releaseTag}")
+                            }
+                        }
+                    }
                 }
             }
         }
