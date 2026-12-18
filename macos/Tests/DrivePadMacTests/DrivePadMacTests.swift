@@ -146,4 +146,13 @@ final class DrivePadMacTests: XCTestCase {
         XCTAssertTrue(MacAppUpdater.isNewerVersion(candidate: "2.0.0", current: "1.9.9"))
         XCTAssertFalse(MacAppUpdater.isNewerVersion(candidate: "1.0.8", current: "1.0.9"))
     }
+
+    @MainActor
+    func testForzaProfileAndPresetRecommendation() {
+        let forza = ControllerMappingProfile.forzaDefault
+        XCTAssertEqual(forza.id, "forza_default")
+        XCTAssertEqual(CompanionCoordinator.recommendedProfileId(forPreset: "forza"), "forza_default")
+        XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .steering && $0.targetHidAxis == .x }))
+        XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .accelerator && $0.targetHidAxis == .rz }))
+    }
 }

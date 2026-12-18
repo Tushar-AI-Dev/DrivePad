@@ -20,6 +20,8 @@ public final class CompanionCoordinator: ObservableObject {
     @Published public private(set) var isCheckingUpdate: Bool = false
     @Published public private(set) var isInstallingUpdate: Bool = false
     @Published public private(set) var updateStatusMessage: String?
+    @Published public var showUpdatePrompt: Bool = false
+    @Published public private(set) var isUpdateBannerDismissed: Bool = false
 
     @Published public var settings: CompanionServerSettings
     @Published public var mappingProfiles: [ControllerMappingProfile]
@@ -46,10 +48,22 @@ public final class CompanionCoordinator: ObservableObject {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         self.settings = Self.loadJSON(from: dir.appendingPathComponent("settings.json")) ?? CompanionServerSettings()
-        self.mappingProfiles = Self.loadJSON(from: dir.appendingPathComponent("mappings.json")) ?? [
-            .ets2Default,
-            .standardGamepad
-        ]
+        let defaults: [ControllerMappingProfile] = [.ets2Default, .forzaDefault, .standardGamepad]
+        if let loaded = Self.loadJSON(from: dir.appendingPathComponent("mappings.json")) as [ControllerMappingProfile]?, !loaded.isEmpty {
+            var merged = loaded
+            let existingIds = Set(merged.map(\.id))
+            var added = false
+            for def in defaults where !existingIds.contains(def.id) {
+                merged.append(def)
+                added = true
+            }
+            self.mappingProfiles = merged
+            if added {
+                Self.saveJSON(merged, to: dir.appendingPathComponent("mappings.json"))
+            }
+        } else {
+            self.mappingProfiles = defaults
+        }
         self.availableBackends = [
             CoreHIDVirtualGamepadBackend(),
             ETS2PluginRelayBackend(),
@@ -108,9 +122,22 @@ public final class CompanionCoordinator: ObservableObject {
             let info = try await MacAppUpdater.checkForUpdate()
             availableUpdate = info
             if info.isUpdateAvailable {
+                let now = Date().timeIntervalSince1970
+                let snoozed = silent &&
+                    settings.snoozedUpdateVersion == info.releaseTag &&
+                    (settings.snoozedUpdateUntilEpoch ?? 0) > now
                 updateStatusMessage = "Update \(info.releaseTag) available (current v\(info.currentVersion))."
-            } else if !silent {
-                updateStatusMessage = "Up to date (v\(info.currentVersion))."
+                isUpdateBannerDismissed = snoozed
+                showUpdatePrompt = !snoozed
+            } else {
+                if settings.snoozedUpdateVersion != nil || settings.snoozedUpdateUntilEpoch != nil {
+                    settings.snoozedUpdateVersion = nil
+                    settings.snoozedUpdateUntilEpoch = nil
+                    saveSettings()
+                }
+                isUpdateBannerDismissed = true
+                showUpdatePrompt = false
+                updateStatusMessage = silent ? nil : "Up to date (v\(info.currentVersion))."
             }
         } catch {
             if !silent {
@@ -118,6 +145,16 @@ public final class CompanionCoordinator: ObservableObject {
             }
         }
         isCheckingUpdate = false
+    }
+
+    public func remindMeLaterForUpdate() {
+        if let tag = availableUpdate?.releaseTag {
+            settings.snoozedUpdateVersion = tag
+            settings.snoozedUpdateUntilEpoch = Date().timeIntervalSince1970 + 12 * 3600
+            saveSettings()
+        }
+        showUpdatePrompt = false
+        isUpdateBannerDismissed = true
     }
 
     public func installAvailableUpdate() async {
@@ -300,7 +337,13 @@ public final class CompanionCoordinator: ObservableObject {
                 connectedDevices[idx].activePresetId = layout.presetId
                 connectedDevices[idx].lastSeenAt = Date()
             }
-            appendLog("Layout synced: \(layout.layoutName)")
+            if let recommended = Self.recommendedProfileId(forPreset: layout.presetId),
+               settings.selectedMappingProfileId != recommended {
+                selectMappingProfile(id: recommended)
+                appendLog("Layout synced: \(layout.layoutName) (auto-switched profile to \(activeMappingProfile.name))")
+            } else {
+                appendLog("Layout synced: \(layout.layoutName)")
+            }
 
         case .devicePingMeasured(let deviceId, let rttMs):
             if let idx = connectedDevices.firstIndex(where: { $0.deviceId == deviceId }) {
@@ -347,6 +390,19 @@ public final class CompanionCoordinator: ObservableObject {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(value) else { return }
         try? data.write(to: url, options: .atomic)
+    }
+
+    public static func recommendedProfileId(forPreset presetId: String) -> String? {
+        switch presetId.lowercased() {
+        case "forza":
+            return "forza_default"
+        case "ets2", "ets2_steering", "racing":
+            return "ets2_default"
+        case "xbox", "playstation", "generic", "generic_gamepad", "fps", "platformer", "minimal":
+            return "standard_gamepad"
+        default:
+            return nil
+        }
     }
 
     public static func fetchLocalIPv4Addresses() -> [String] {

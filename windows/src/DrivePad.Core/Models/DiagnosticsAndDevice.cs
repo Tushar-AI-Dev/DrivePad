@@ -58,6 +58,8 @@ public sealed class CompanionServerSettings
     public bool NeutralizeOnDisconnect { get; set; } = true;
     public string SelectedBackendId { get; set; } = "vigem_xbox360";
     public string SelectedMappingProfileId { get; set; } = "ets2_default";
+    public string? SnoozedUpdateVersion { get; set; }
+    public DateTimeOffset? SnoozedUpdateUntilUtc { get; set; }
 }
 
 public sealed record DetectedSystemController(

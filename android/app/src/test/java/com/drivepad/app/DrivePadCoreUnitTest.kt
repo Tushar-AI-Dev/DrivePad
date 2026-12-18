@@ -118,5 +118,10 @@ class DrivePadCoreUnitTest {
         val base = AnalogStickEngine.computeStick(40f, 0f, 100f, deadZone = 0.05f, sensitivity = 1.0f)
         val boosted = AnalogStickEngine.computeStick(40f, 0f, 100f, deadZone = 0.05f, sensitivity = 1.5f)
         assertTrue("Expected boosted sensitivity output > base output", boosted.x > base.x)
+
+        val forza = PresetFactory.createPresetLayout(ControllerPresetId.FORZA)
+        assertTrue(forza.controls.any { it.id == "forza_wheel" })
+        assertTrue(forza.controls.any { it.primaryButton == DrivePadButton.A })
+        assertTrue(forza.controls.any { it.primaryButton == DrivePadButton.Y })
     }
 }

@@ -102,9 +102,23 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
 
         item {
             SectionCard {
-                Text("Stick & Touchpad Sensitivity", fontWeight = FontWeight.Bold, color = DrivePadColors.TextPrimary)
-                Text("Tune analog stick responsiveness & camera look speed", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Text("Steering, Stick & Touchpad Sensitivity", fontWeight = FontWeight.Bold, color = DrivePadColors.TextPrimary)
+                Text("Tune Forza / ETS2 steering wheel, analog sticks & camera look speed", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
                 Spacer(Modifier.height(8.dp))
+
+                Text("Steering Wheel Sensitivity: ${String.format("%.2fx", settings.steeringSensitivity)}", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.steeringSensitivity.coerceIn(0.4f, 2.2f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(steeringSensitivity = it)) },
+                    valueRange = 0.4f..2.2f
+                )
+
+                Text("Steering Dead Zone: ${(settings.steeringDeadZone * 100f).roundToInt()}%", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.steeringDeadZone.coerceIn(0f, 0.12f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(steeringDeadZone = it)) },
+                    valueRange = 0f..0.12f
+                )
 
                 Text("Analog Stick Sensitivity: ${String.format("%.2fx", settings.stickSensitivity)}", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
                 Slider(

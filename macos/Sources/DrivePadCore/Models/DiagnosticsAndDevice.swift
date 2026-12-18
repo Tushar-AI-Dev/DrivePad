@@ -79,6 +79,33 @@ public struct CompanionServerSettings: Codable, Sendable, Equatable {
     public var neutralizeOnDisconnect: Bool = true
     public var selectedBackendId: String = "cgevent_bridge"
     public var selectedMappingProfileId: String = "ets2_default"
+    public var snoozedUpdateVersion: String? = nil
+    public var snoozedUpdateUntilEpoch: Double? = nil
 
     public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case udpPort, discoveryPort, tcpPort
+        case enableBonjour, enableUdpBroadcastBeacon, requirePairingPin, pairingPin
+        case staleInputTimeoutMs, neutralizeOnDisconnect
+        case selectedBackendId, selectedMappingProfileId
+        case snoozedUpdateVersion, snoozedUpdateUntilEpoch
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        udpPort = try c.decodeIfPresent(UInt16.self, forKey: .udpPort) ?? 47800
+        discoveryPort = try c.decodeIfPresent(UInt16.self, forKey: .discoveryPort) ?? 47801
+        tcpPort = try c.decodeIfPresent(UInt16.self, forKey: .tcpPort) ?? 47802
+        enableBonjour = try c.decodeIfPresent(Bool.self, forKey: .enableBonjour) ?? true
+        enableUdpBroadcastBeacon = try c.decodeIfPresent(Bool.self, forKey: .enableUdpBroadcastBeacon) ?? true
+        requirePairingPin = try c.decodeIfPresent(Bool.self, forKey: .requirePairingPin) ?? true
+        pairingPin = try c.decodeIfPresent(String.self, forKey: .pairingPin) ?? "482910"
+        staleInputTimeoutMs = try c.decodeIfPresent(Int.self, forKey: .staleInputTimeoutMs) ?? 350
+        neutralizeOnDisconnect = try c.decodeIfPresent(Bool.self, forKey: .neutralizeOnDisconnect) ?? true
+        selectedBackendId = try c.decodeIfPresent(String.self, forKey: .selectedBackendId) ?? "cgevent_bridge"
+        selectedMappingProfileId = try c.decodeIfPresent(String.self, forKey: .selectedMappingProfileId) ?? "ets2_default"
+        snoozedUpdateVersion = try c.decodeIfPresent(String.self, forKey: .snoozedUpdateVersion)
+        snoozedUpdateUntilEpoch = try c.decodeIfPresent(Double.self, forKey: .snoozedUpdateUntilEpoch)
+    }
 }

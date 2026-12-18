@@ -271,5 +271,12 @@ public sealed class DrivePadTests
         Assert.True(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("2.0.0", "1.9.9"));
         Assert.False(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("1.0.8", "1.0.9"));
         Assert.Equal("ets2_default", CompanionCoordinator.RecommendedProfileIdForPreset("ets2_steering"));
+        Assert.Equal("forza_default", CompanionCoordinator.RecommendedProfileIdForPreset("forza"));
+
+        var forza = ControllerMappingProfile.CreateForzaRacing();
+        Assert.Equal("forza_default", forza.Id);
+        Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Steering && r.TargetHidAxis == HidTargetAxis.X);
+        Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Accelerator && r.TargetHidAxis == HidTargetAxis.Rz);
+        Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Brake && r.TargetHidAxis == HidTargetAxis.Z);
     }
 }

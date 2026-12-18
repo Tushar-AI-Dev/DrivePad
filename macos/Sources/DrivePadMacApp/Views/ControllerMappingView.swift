@@ -89,6 +89,14 @@ struct ControllerMappingView: View {
                                 .foregroundStyle(DrivePadTheme.accentAmber)
                         }
                         Toggle("Proportional PWM A/D Key Steering (when Mouse Steering is off)", isOn: pwmSteeringBinding)
+                        HStack(spacing: 12) {
+                            Text("Steering Sensitivity: \(String(format: "%.2fx", steeringSensitivityValue))")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(DrivePadTheme.textSecondary)
+                                .frame(width: 210, alignment: .leading)
+                            Slider(value: steeringSensitivityBinding, in: 0.4...2.2, step: 0.05)
+                                .frame(width: 180)
+                        }
                         Toggle("Map Right Stick to Mouse Look", isOn: rightStickMouseBinding)
                         Toggle("Map LT / RT Triggers to Right / Left Mouse Clicks", isOn: triggersMouseClickBinding)
                     }
@@ -218,6 +226,27 @@ struct ControllerMappingView: View {
             set: { newVal in
                 var updated = activeProfile
                 updated.cgEventTriggersAsMouseClicks = newVal
+                coordinator.updateMappingProfile(updated)
+            }
+        )
+    }
+
+    private var steeringSensitivityValue: Double {
+        let rule = activeProfile.axisRules.first(where: { $0.source == .steering })
+            ?? activeProfile.axisRules.first(where: { $0.source == .leftStickX })
+        return Double(rule?.sensitivity ?? 1.0)
+    }
+
+    private var steeringSensitivityBinding: Binding<Double> {
+        Binding(
+            get: { steeringSensitivityValue },
+            set: { newVal in
+                var updated = activeProfile
+                if let idx = updated.axisRules.firstIndex(where: { $0.source == .steering }) {
+                    updated.axisRules[idx].sensitivity = Float(newVal)
+                } else if let idx = updated.axisRules.firstIndex(where: { $0.source == .leftStickX }) {
+                    updated.axisRules[idx].sensitivity = Float(newVal)
+                }
                 coordinator.updateMappingProfile(updated)
             }
         )

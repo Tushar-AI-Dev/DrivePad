@@ -201,10 +201,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand AllowFirewallCommand { get; }
     public ICommand CheckUpdatesCommand { get; }
     public ICommand ApplyUpdateCommand { get; }
+    public ICommand RemindLaterCommand { get; }
 
     private WindowsUpdateInfo? _availableUpdate;
     private bool _isCheckingUpdate;
     private bool _isApplyingUpdate;
+    private bool _showUpdatePrompt;
+    private bool _isUpdateNotificationDismissed;
     private string? _updateStatusMessage;
 
     public MainViewModel(Dispatcher dispatcher)
@@ -370,6 +373,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         CheckUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(silent: false));
         ApplyUpdateCommand = new RelayCommand(async () => await ApplyAvailableUpdateAsync());
+        RemindLaterCommand = new RelayCommand(RemindLaterForUpdate);
 
         RebuildBackendCards();
         RebuildMappingCollections();
@@ -406,12 +410,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _availableUpdate = info;
             if (info.IsUpdateAvailable)
             {
-                _updateStatusMessage = $"New version {info.ReleaseTag} ready (current v{info.CurrentVersion}). Click Update & Relaunch to install automatically.";
+                bool snoozed = silent &&
+                    Coordinator.Settings.SnoozedUpdateVersion == info.ReleaseTag &&
+                    Coordinator.Settings.SnoozedUpdateUntilUtc is DateTimeOffset until &&
+                    DateTimeOffset.UtcNow < until;
+
+                _updateStatusMessage = $"New version {info.ReleaseTag} ready (current v{info.CurrentVersion}). Click Update Now to install automatically.";
+                _isUpdateNotificationDismissed = snoozed;
+                _showUpdatePrompt = !snoozed;
             }
-            else if (!silent)
+            else
             {
-                _updateStatusMessage = $"Up to date (v{info.CurrentVersion}).";
-                MessageBox.Show($"You are already running the latest version (v{info.CurrentVersion}).", "DrivePad Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (Coordinator.Settings.SnoozedUpdateVersion is not null || Coordinator.Settings.SnoozedUpdateUntilUtc is not null)
+                {
+                    Coordinator.Settings.SnoozedUpdateVersion = null;
+                    Coordinator.Settings.SnoozedUpdateUntilUtc = null;
+                    Coordinator.SaveSettings();
+                }
+                _isUpdateNotificationDismissed = true;
+                _showUpdatePrompt = false;
+                if (!silent)
+                {
+                    _updateStatusMessage = $"Up to date (v{info.CurrentVersion}).";
+                    MessageBox.Show($"You are already running the latest version (v{info.CurrentVersion}).", "DrivePad Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    _updateStatusMessage = null;
+                }
             }
         }
         catch (Exception ex)
@@ -456,9 +482,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         MessageBox.Show(res.Message, "DrivePad Update Error", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
+    private void RemindLaterForUpdate()
+    {
+        if (_availableUpdate is not null)
+        {
+            Coordinator.Settings.SnoozedUpdateVersion = _availableUpdate.ReleaseTag;
+            Coordinator.Settings.SnoozedUpdateUntilUtc = DateTimeOffset.UtcNow.AddHours(12);
+            Coordinator.SaveSettings();
+        }
+        _showUpdatePrompt = false;
+        _isUpdateNotificationDismissed = true;
+        NotifyUpdateChanged();
+    }
+
     private void NotifyUpdateChanged()
     {
         OnPropertyChanged(nameof(UpdateBannerVisibility));
+        OnPropertyChanged(nameof(UpdatePromptVisibility));
         OnPropertyChanged(nameof(UpdateBannerTitle));
         OnPropertyChanged(nameof(UpdateBannerDetail));
         OnPropertyChanged(nameof(UpdateButtonText));
@@ -471,11 +511,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string MachineNameDisplay => Environment.MachineName;
     public string SidebarSubtitle => $"Windows Companion v{WindowsAppUpdater.GetCurrentVersionString()}";
     public Visibility UpdateBannerVisibility =>
-        _availableUpdate?.IsUpdateAvailable == true ? Visibility.Visible : Visibility.Collapsed;
+        _availableUpdate?.IsUpdateAvailable == true && !_isUpdateNotificationDismissed ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UpdatePromptVisibility =>
+        _availableUpdate?.IsUpdateAvailable == true && _showUpdatePrompt ? Visibility.Visible : Visibility.Collapsed;
     public string UpdateBannerTitle =>
-        _availableUpdate is not null ? $"Update Available: {_availableUpdate.ReleaseTag}" : string.Empty;
+        _availableUpdate is not null ? $"New Update Available: {_availableUpdate.ReleaseTag}" : string.Empty;
     public string UpdateBannerDetail => _updateStatusMessage ?? string.Empty;
-    public string UpdateButtonText => _isApplyingUpdate ? "Updating..." : "Update & Relaunch";
+    public string UpdateButtonText => _isApplyingUpdate ? "Updating..." : "Update Now";
     public bool IsNotUpdatingApp => !_isApplyingUpdate;
     public string CheckUpdatesButtonText => _isCheckingUpdate ? "Checking..." : "Check Updates";
     public bool IsNotCheckingUpdate => !_isCheckingUpdate;
@@ -623,6 +665,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get => Coordinator.ActiveMappingProfile.AnalogPwmSteering;
         set { Coordinator.ActiveMappingProfile.AnalogPwmSteering = value; Coordinator.UpdateMappingProfile(Coordinator.ActiveMappingProfile); NotifyMappingChanged(); }
     }
+
+    public double SteeringSensitivity
+    {
+        get
+        {
+            AxisMappingRule? rule = Coordinator.ActiveMappingProfile.AxisRules.FirstOrDefault(r => r.Source == DrivePadAxis.Steering)
+                ?? Coordinator.ActiveMappingProfile.AxisRules.FirstOrDefault(r => r.Source == DrivePadAxis.LeftStickX);
+            return rule?.Sensitivity ?? 1.0;
+        }
+        set
+        {
+            ControllerMappingProfile profile = Coordinator.ActiveMappingProfile;
+            AxisMappingRule? rule = profile.AxisRules.FirstOrDefault(r => r.Source == DrivePadAxis.Steering)
+                ?? profile.AxisRules.FirstOrDefault(r => r.Source == DrivePadAxis.LeftStickX);
+            if (rule is not null)
+            {
+                rule.Sensitivity = (float)Math.Clamp(value, 0.4, 2.2);
+                Coordinator.UpdateMappingProfile(profile);
+                RebuildMappingCollections();
+                OnPropertyChanged(nameof(SteeringSensitivity));
+                OnPropertyChanged(nameof(SteeringSensitivityLabel));
+            }
+        }
+    }
+    public string SteeringSensitivityLabel => $"Steering Sensitivity: {SteeringSensitivity:F2}x";
 
     public bool RightStickMouseLookEnabled
     {
@@ -923,6 +990,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(MouseHalfLockLabel));
         OnPropertyChanged(nameof(MouseSteeringCalibrationVisibility));
         OnPropertyChanged(nameof(AnalogPwmSteering));
+        OnPropertyChanged(nameof(SteeringSensitivity));
+        OnPropertyChanged(nameof(SteeringSensitivityLabel));
         OnPropertyChanged(nameof(RightStickMouseLookEnabled));
         OnPropertyChanged(nameof(RightStickMouseSensitivity));
         OnPropertyChanged(nameof(RightStickMouseSensLabel));

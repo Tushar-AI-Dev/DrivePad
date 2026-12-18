@@ -183,6 +183,58 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         ]
     )
 
+    public static let forzaDefault = ControllerMappingProfile(
+        id: "forza_default",
+        name: "Forza Horizon / Motorsport",
+        description: "Tuned for Forza racing: responsive 270 deg steering, throttle/brake, handbrake, shift +/-, clutch & rewind.",
+        axisRules: [
+            AxisMappingRule(source: .steering, targetHidAxis: .x, deadZone: 0.015, sensitivity: 1.15),
+            AxisMappingRule(source: .leftStickY, targetHidAxis: .y),
+            AxisMappingRule(source: .rightStickX, targetHidAxis: .rx),
+            AxisMappingRule(source: .rightStickY, targetHidAxis: .ry),
+            AxisMappingRule(source: .accelerator, targetHidAxis: .rz, deadZone: 0.01, sensitivity: 1.05),
+            AxisMappingRule(source: .brake, targetHidAxis: .z, deadZone: 0.01, sensitivity: 1.05),
+            AxisMappingRule(source: .leftTrigger, targetHidAxis: .slider),
+            AxisMappingRule(source: .rightTrigger, targetHidAxis: .dial)
+        ],
+        buttonRules: [
+            ButtonMappingRule(source: .a, hidButtonIndex: 1, cgKeyCode: 49, keyLabel: "Space (Handbrake)"),
+            ButtonMappingRule(source: .b, hidButtonIndex: 2, cgKeyCode: 14, keyLabel: "E (Shift +)"),
+            ButtonMappingRule(source: .x, hidButtonIndex: 3, cgKeyCode: 12, keyLabel: "Q (Shift -)"),
+            ButtonMappingRule(source: .y, hidButtonIndex: 4, cgKeyCode: 15, keyLabel: "R (Rewind)"),
+            ButtonMappingRule(source: .lb, hidButtonIndex: 5, cgKeyCode: 56, keyLabel: "LShift (Clutch)"),
+            ButtonMappingRule(source: .rb, hidButtonIndex: 6, cgKeyCode: 8, keyLabel: "C (Camera)"),
+            ButtonMappingRule(source: .back, hidButtonIndex: 7, cgKeyCode: 46, keyLabel: "M (Map)"),
+            ButtonMappingRule(source: .start, hidButtonIndex: 8, cgKeyCode: 53, keyLabel: "Esc (Pause)"),
+            ButtonMappingRule(source: .guide, hidButtonIndex: 9, cgKeyCode: 48, keyLabel: "Tab"),
+            ButtonMappingRule(source: .l3, hidButtonIndex: 10, cgKeyCode: nil, keyLabel: "None"),
+            ButtonMappingRule(source: .r3, hidButtonIndex: 11, cgKeyCode: 4, keyLabel: "H (Horn)"),
+            ButtonMappingRule(source: .engineStartStop, hidButtonIndex: 12, cgKeyCode: 14, keyLabel: "E"),
+            ButtonMappingRule(source: .indicatorLeft, hidButtonIndex: 13, cgKeyCode: 33, keyLabel: "["),
+            ButtonMappingRule(source: .indicatorRight, hidButtonIndex: 14, cgKeyCode: 30, keyLabel: "]"),
+            ButtonMappingRule(source: .hazardLights, hidButtonIndex: 15, cgKeyCode: 3, keyLabel: "F"),
+            ButtonMappingRule(source: .headlights, hidButtonIndex: 16, cgKeyCode: 37, keyLabel: "L"),
+            ButtonMappingRule(source: .horn, hidButtonIndex: 17, cgKeyCode: 4, keyLabel: "H (Horn)"),
+            ButtonMappingRule(source: .wipers, hidButtonIndex: 18, cgKeyCode: 35, keyLabel: "P"),
+            ButtonMappingRule(source: .cruiseControl, hidButtonIndex: 19, cgKeyCode: 8, keyLabel: "C"),
+            ButtonMappingRule(source: .cameraCycle, hidButtonIndex: 20, cgKeyCode: 8, keyLabel: "C (Camera)"),
+            ButtonMappingRule(source: .parkingBrake, hidButtonIndex: 21, cgKeyCode: 49, keyLabel: "Space"),
+            ButtonMappingRule(source: .handbrake, hidButtonIndex: 22, cgKeyCode: 49, keyLabel: "Space (Handbrake)"),
+            ButtonMappingRule(source: .engineBrake, hidButtonIndex: 23, cgKeyCode: 12, keyLabel: "Q"),
+            ButtonMappingRule(source: .retarderUp, hidButtonIndex: 24, cgKeyCode: 14, keyLabel: "E"),
+            ButtonMappingRule(source: .retarderDown, hidButtonIndex: 25, cgKeyCode: 12, keyLabel: "Q"),
+            ButtonMappingRule(source: .lookLeft, hidButtonIndex: 26, cgKeyCode: 123, keyLabel: "Left Arrow"),
+            ButtonMappingRule(source: .lookRight, hidButtonIndex: 27, cgKeyCode: 124, keyLabel: "Right Arrow"),
+            ButtonMappingRule(source: .dashboardNav, hidButtonIndex: 28, cgKeyCode: 17, keyLabel: "T (Telemetry)"),
+            ButtonMappingRule(source: .vehicleReset, hidButtonIndex: 29, cgKeyCode: 15, keyLabel: "R (Rewind)"),
+            ButtonMappingRule(source: .custom1, hidButtonIndex: 30, cgKeyCode: nil, keyLabel: "Custom 1"),
+            ButtonMappingRule(source: .custom2, hidButtonIndex: 31, cgKeyCode: nil, keyLabel: "Custom 2"),
+            ButtonMappingRule(source: .custom3, hidButtonIndex: 32, cgKeyCode: nil, keyLabel: "Custom 3")
+        ],
+        cgEventTriggersAsMouseClicks: false,
+        cgEventAnalogPwmSteering: true
+    )
+
     public static let standardGamepad = ControllerMappingProfile(
         id: "standard_gamepad",
         name: "Standard Universal Gamepad",

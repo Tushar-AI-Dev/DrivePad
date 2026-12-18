@@ -77,6 +77,10 @@
                     <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
                               Content="Proportional PWM A/D Key Steering (when Mouse Steering is off)"
                               IsChecked="{Binding AnalogPwmSteering}" />
+                    <StackPanel Orientation="Horizontal" Margin="22,2,0,6">
+                        <TextBlock Text="{Binding SteeringSensitivityLabel}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Width="240" VerticalAlignment="Center" />
+                        <Slider Minimum="0.4" Maximum="2.2" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding SteeringSensitivity}" Width="180" VerticalAlignment="Center" />
+                    </StackPanel>
                     <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
                               Content="Map Right Stick to Mouse Look"
                               IsChecked="{Binding RightStickMouseLookEnabled}" />

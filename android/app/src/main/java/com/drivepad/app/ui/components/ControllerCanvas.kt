@@ -76,6 +76,8 @@ fun InteractiveControllerCanvas(
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
     isPreviewOnly: Boolean = false,
+    steeringSensitivity: Float = 1.0f,
+    steeringDeadZone: Float = 0.02f,
     stickSensitivity: Float = 1.25f,
     stickDeadZone: Float = 0.05f,
     touchpadSensitivity: Float = 1.15f,
@@ -122,6 +124,8 @@ fun InteractiveControllerCanvas(
                         haptics = haptics,
                         hapticsEnabled = hapticsEnabled,
                         isPreviewOnly = isPreviewOnly,
+                        steeringSensitivity = steeringSensitivity,
+                        steeringDeadZone = steeringDeadZone,
                         onFlagsChanged = onFlagsChanged
                     )
                     ControlType.SLIDER, ControlType.TRIGGER -> AnalogPedalOrTriggerControl(
@@ -177,18 +181,26 @@ private fun SteeringWheelControl(
     haptics: HapticFeedbackController,
     hapticsEnabled: Boolean,
     isPreviewOnly: Boolean,
+    steeringSensitivity: Float = 1.0f,
+    steeringDeadZone: Float = 0.02f,
     onFlagsChanged: (Boolean, Boolean) -> Unit
 ) {
-    val engine = remember(control.id) { SteeringWheelEngine(control.steeringConfig) }
+    val effectiveConfig = remember(control.steeringConfig, steeringSensitivity, steeringDeadZone) {
+        control.steeringConfig.copy(
+            sensitivity = (control.steeringConfig.sensitivity * steeringSensitivity).coerceIn(0.25f, 3.0f),
+            deadZone = maxOf(control.steeringConfig.deadZone, steeringDeadZone).coerceIn(0f, 0.25f)
+        )
+    }
+    val engine = remember(control.id) { SteeringWheelEngine(effectiveConfig) }
     var wheelAngleDeg by remember(control.id) { mutableFloatStateOf(0f) }
     var normalizedOut by remember(control.id) { mutableFloatStateOf(0f) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
     var wasNearCenter by remember { mutableStateOf(true) }
 
-    LaunchedEffect(control.steeringConfig) {
-        engine.updateConfig(control.steeringConfig)
-        onFlagsChanged(true, control.steeringConfig.gyroSteeringEnabled)
+    LaunchedEffect(effectiveConfig) {
+        engine.updateConfig(effectiveConfig)
+        onFlagsChanged(true, effectiveConfig.gyroSteeringEnabled)
     }
 
     DisposableEffect(control.steeringConfig.gyroSteeringEnabled, isPreviewOnly) {

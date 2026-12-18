@@ -91,6 +91,12 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
     private val _updateStatusMessage = MutableStateFlow<String?>(null)
     val updateStatusMessage: StateFlow<String?> = _updateStatusMessage.asStateFlow()
 
+    private val _showUpdatePrompt = MutableStateFlow(false)
+    val showUpdatePrompt: StateFlow<Boolean> = _showUpdatePrompt.asStateFlow()
+
+    private val _isUpdateNotificationVisible = MutableStateFlow(false)
+    val isUpdateNotificationVisible: StateFlow<Boolean> = _isUpdateNotificationVisible.asStateFlow()
+
     @Volatile
     private var activeInputFlags: Int = 0
 
@@ -261,15 +267,31 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _isCheckingUpdate.value = true
             if (!silent) _updateStatusMessage.value = "Checking GitHub Releases..."
-            val res = AppUpdater.checkForUpdate(getApplication())
+            val app = getApplication<Application>()
+            val res = AppUpdater.checkForUpdate(app)
             res.onSuccess { info ->
                 _updateInfo.value = info
-                _updateStatusMessage.value = if (info.isUpdateAvailable) {
-                    "Update ${info.releaseTag} available (current v${info.currentVersion})"
-                } else if (!silent) {
-                    "You are on the latest version (v${info.currentVersion})"
+                if (info.isUpdateAvailable) {
+                    val snoozed = silent && repository.isUpdateSnoozed(info.releaseTag)
+                    _updateStatusMessage.value = "Update ${info.releaseTag} available (current v${info.currentVersion})"
+                    if (!snoozed) {
+                        _showUpdatePrompt.value = true
+                        _isUpdateNotificationVisible.value = true
+                        AppUpdater.showUpdateNotification(app, info)
+                    } else {
+                        _showUpdatePrompt.value = false
+                        _isUpdateNotificationVisible.value = false
+                    }
                 } else {
-                    null
+                    repository.clearUpdateSnooze()
+                    AppUpdater.clearUpdateArtifactsAndNotification(app)
+                    _showUpdatePrompt.value = false
+                    _isUpdateNotificationVisible.value = false
+                    _updateStatusMessage.value = if (!silent) {
+                        "You are on the latest version (v${info.currentVersion})"
+                    } else {
+                        null
+                    }
                 }
             }.onFailure { err ->
                 if (!silent) {
@@ -277,6 +299,27 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             _isCheckingUpdate.value = false
+        }
+    }
+
+    fun remindLaterForUpdate() {
+        val tag = _updateInfo.value?.releaseTag
+        _showUpdatePrompt.value = false
+        _isUpdateNotificationVisible.value = false
+        AppUpdater.clearUpdateArtifactsAndNotification(getApplication())
+        if (!tag.isNullOrBlank()) {
+            viewModelScope.launch {
+                repository.snoozeUpdate(tag)
+            }
+        }
+    }
+
+    fun openUpdatePromptIfAvailable() {
+        if (_updateInfo.value?.isUpdateAvailable == true) {
+            _showUpdatePrompt.value = true
+            _isUpdateNotificationVisible.value = true
+        } else {
+            checkForUpdates(silent = false)
         }
     }
 
@@ -293,6 +336,7 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
             }
             res.onSuccess { apk ->
                 _updateStatusMessage.value = "Launching Android installer..."
+                _showUpdatePrompt.value = false
                 AppUpdater.installApk(context, apk)
             }.onFailure { err ->
                 _updateStatusMessage.value = "Download failed: ${err.message}"

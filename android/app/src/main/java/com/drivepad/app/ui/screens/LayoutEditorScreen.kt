@@ -262,6 +262,8 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     haptics = viewModel.haptics,
                     hapticsEnabled = settings.hapticFeedback,
                     isPreviewOnly = false,
+                    steeringSensitivity = settings.steeringSensitivity,
+                    steeringDeadZone = settings.steeringDeadZone,
                     stickSensitivity = settings.stickSensitivity,
                     stickDeadZone = settings.stickDeadZone,
                     touchpadSensitivity = settings.touchpadSensitivity,

@@ -23,13 +23,15 @@ struct DashboardView: View {
                     .background(DrivePadTheme.accentRed.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                 }
 
-                if let update = coordinator.availableUpdate, update.isUpdateAvailable {
+                if let update = coordinator.availableUpdate,
+                   update.isUpdateAvailable,
+                   !coordinator.isUpdateBannerDismissed {
                     HStack(spacing: 12) {
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: 18))
                             .foregroundStyle(DrivePadTheme.accentCyan)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Update Available: \(update.releaseTag)")
+                            Text("New Update Available: \(update.releaseTag)")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(DrivePadTheme.accentCyan)
                             Text(coordinator.updateStatusMessage ?? "Download & install directly without opening a browser.")
@@ -37,6 +39,11 @@ struct DashboardView: View {
                                 .foregroundStyle(DrivePadTheme.textSecondary)
                         }
                         Spacer()
+                        Button("Remind Me Later") {
+                            coordinator.remindMeLaterForUpdate()
+                        }
+                        .disabled(coordinator.isInstallingUpdate)
+                        .buttonStyle(.bordered)
                         Button(coordinator.isInstallingUpdate ? "Updating..." : "Update Now") {
                             Task { await coordinator.installAvailableUpdate() }
                         }

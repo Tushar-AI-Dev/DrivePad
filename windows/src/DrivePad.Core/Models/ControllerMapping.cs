@@ -118,6 +118,30 @@ public sealed class ControllerMappingProfile
         ButtonRules = CreateDefaultButtonRules()
     };
 
+    public static ControllerMappingProfile CreateForzaRacing() => new()
+    {
+        Id = "forza_default",
+        Name = "Forza Horizon / Motorsport",
+        Description = "Tuned for Forza racing: responsive 270° steering, analog triggers, handbrake, shift +/-, clutch & rewind.",
+        AnalogPwmSteering = true,
+        TriggersAsMouseClicks = false,
+        ForwardExtraButtonsAsKeyboard = false,
+        RightStickMouseLookEnabled = true,
+        RightStickMouseSensitivity = 7.0f,
+        AxisRules = new List<AxisMappingRule>
+        {
+            new(DrivePadAxis.Steering, HidTargetAxis.X, deadZone: 0.015f, sensitivity: 1.15f),
+            new(DrivePadAxis.LeftStickY, HidTargetAxis.Y),
+            new(DrivePadAxis.RightStickX, HidTargetAxis.Rx),
+            new(DrivePadAxis.RightStickY, HidTargetAxis.Ry),
+            new(DrivePadAxis.Accelerator, HidTargetAxis.Rz, deadZone: 0.01f, sensitivity: 1.05f),
+            new(DrivePadAxis.Brake, HidTargetAxis.Z, deadZone: 0.01f, sensitivity: 1.05f),
+            new(DrivePadAxis.LeftTrigger, HidTargetAxis.Slider),
+            new(DrivePadAxis.RightTrigger, HidTargetAxis.Dial)
+        },
+        ButtonRules = CreateForzaButtonRules()
+    };
+
     public static ControllerMappingProfile CreateStandardGamepad() => new()
     {
         Id = "standard_gamepad",
@@ -166,6 +190,42 @@ public sealed class ControllerMappingProfile
         new(DrivePadButton.LookRight, 27, 0x36, "6 (Look R)"),
         new(DrivePadButton.DashboardNav, 28, 0x49, "I (Dashboard)"),
         new(DrivePadButton.VehicleReset, 29, 0x72, "F3 (Reset)"),
+        new(DrivePadButton.Custom1, 30, null, "Custom 1"),
+        new(DrivePadButton.Custom2, 31, null, "Custom 2"),
+        new(DrivePadButton.Custom3, 32, null, "Custom 3")
+    };
+
+    public static List<ButtonMappingRule> CreateForzaButtonRules() => new()
+    {
+        new(DrivePadButton.A, 1, 0x20, "Space (Handbrake)"),
+        new(DrivePadButton.B, 2, 0x45, "E (Shift +)"),
+        new(DrivePadButton.X, 3, 0x51, "Q (Shift -)"),
+        new(DrivePadButton.Y, 4, 0x52, "R (Rewind)"),
+        new(DrivePadButton.Lb, 5, 0xA0, "LShift (Clutch)"),
+        new(DrivePadButton.Rb, 6, 0x43, "C (Camera)"),
+        new(DrivePadButton.Back, 7, 0x4D, "M (Map)"),
+        new(DrivePadButton.Start, 8, 0x1B, "Esc (Pause)"),
+        new(DrivePadButton.Guide, 9, 0x09, "Tab"),
+        new(DrivePadButton.L3, 10, null, "None"),
+        new(DrivePadButton.R3, 11, 0x48, "H (Horn)"),
+        new(DrivePadButton.EngineStartStop, 12, 0x45, "E"),
+        new(DrivePadButton.IndicatorLeft, 13, 0xDB, "["),
+        new(DrivePadButton.IndicatorRight, 14, 0xDD, "]"),
+        new(DrivePadButton.HazardLights, 15, 0x46, "F"),
+        new(DrivePadButton.Headlights, 16, 0x4C, "L"),
+        new(DrivePadButton.Horn, 17, 0x48, "H (Horn)"),
+        new(DrivePadButton.Wipers, 18, 0x50, "P"),
+        new(DrivePadButton.CruiseControl, 19, 0x43, "C"),
+        new(DrivePadButton.CameraCycle, 20, 0x43, "C (Camera)"),
+        new(DrivePadButton.ParkingBrake, 21, 0x20, "Space"),
+        new(DrivePadButton.Handbrake, 22, 0x20, "Space (Handbrake)"),
+        new(DrivePadButton.EngineBrake, 23, 0x51, "Q"),
+        new(DrivePadButton.RetarderUp, 24, 0x45, "E"),
+        new(DrivePadButton.RetarderDown, 25, 0x51, "Q"),
+        new(DrivePadButton.LookLeft, 26, 0x25, "Left Arrow"),
+        new(DrivePadButton.LookRight, 27, 0x27, "Right Arrow"),
+        new(DrivePadButton.DashboardNav, 28, 0x54, "T (Telemetry)"),
+        new(DrivePadButton.VehicleReset, 29, 0x52, "R (Rewind)"),
         new(DrivePadButton.Custom1, 30, null, "Custom 1"),
         new(DrivePadButton.Custom2, 31, null, "Custom 2"),
         new(DrivePadButton.Custom3, 32, null, "Custom 3")

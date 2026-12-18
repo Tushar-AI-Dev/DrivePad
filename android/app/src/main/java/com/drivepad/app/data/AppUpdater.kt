@@ -1,11 +1,20 @@
 package com.drivepad.app.data
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import com.drivepad.app.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -28,6 +37,58 @@ data class AppUpdateInfo(
  */
 object AppUpdater {
     private const val LATEST_API = "https://api.github.com/repos/Tushar-AI-Dev/DrivePad/releases/latest"
+    private const val UPDATE_CHANNEL_ID = "drivepad_updates"
+    private const val UPDATE_NOTIFICATION_ID = 47812
+    const val EXTRA_OPEN_UPDATE_PROMPT = "open_update_prompt"
+
+    fun showUpdateNotification(context: Context, info: AppUpdateInfo) {
+        if (!info.isUpdateAvailable) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            mgr?.createNotificationChannel(
+                NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    "App Updates",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Notifies when a new DrivePad version is ready to install"
+                }
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_UPDATE_PROMPT, true)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            UPDATE_NOTIFICATION_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("New DrivePad Update: ${info.releaseTag}")
+            .setContentText("v${info.currentVersion} -> ${info.releaseTag}. Tap to update now or snooze.")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, notification)
+    }
+
+    fun clearUpdateArtifactsAndNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(UPDATE_NOTIFICATION_ID)
+        runCatching {
+            val cachedApk = File(context.cacheDir, "updates/DrivePad-update.apk")
+            if (cachedApk.exists()) cachedApk.delete()
+        }
+    }
 
     fun getCurrentVersionName(context: Context): String {
         return runCatching {

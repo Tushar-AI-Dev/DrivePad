@@ -14,6 +14,7 @@ import com.drivepad.app.domain.model.PresetFactory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import androidx.datastore.preferences.core.longPreferencesKey
 import java.util.UUID
 
 private val Context.drivePadDataStore by preferencesDataStore(name = "drivepad_prefs")
@@ -34,12 +35,17 @@ class DrivePadRepository(private val context: Context) {
         val KEEP_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val PACKET_RATE_HZ = intPreferencesKey("packet_rate_hz")
         val GYRO_DEAD_ZONE = floatPreferencesKey("gyro_dead_zone")
+        val STEERING_SENSITIVITY = floatPreferencesKey("steering_sensitivity")
+        val STEERING_DEAD_ZONE = floatPreferencesKey("steering_dead_zone")
         val STICK_SENSITIVITY = floatPreferencesKey("stick_sensitivity")
         val STICK_DEAD_ZONE = floatPreferencesKey("stick_dead_zone")
         val TOUCHPAD_SENSITIVITY = floatPreferencesKey("touchpad_sensitivity")
         val AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
         val SHOW_TELEMETRY = booleanPreferencesKey("show_telemetry_overlay")
         val PREFERRED_ORIENTATION = stringPreferencesKey("preferred_orientation")
+
+        val UPDATE_SNOOZED_VERSION = stringPreferencesKey("update_snoozed_version")
+        val UPDATE_SNOOZED_UNTIL_MS = longPreferencesKey("update_snoozed_until_ms")
     }
 
     val layoutsFlow: Flow<List<ControllerLayout>> = context.drivePadDataStore.data.map { prefs ->
@@ -70,6 +76,8 @@ class DrivePadRepository(private val context: Context) {
             keepScreenAwake = prefs[Keys.KEEP_AWAKE] ?: true,
             packetRateHz = prefs[Keys.PACKET_RATE_HZ] ?: 120,
             gyroDeadZone = prefs[Keys.GYRO_DEAD_ZONE] ?: 0.02f,
+            steeringSensitivity = prefs[Keys.STEERING_SENSITIVITY] ?: 1.0f,
+            steeringDeadZone = prefs[Keys.STEERING_DEAD_ZONE] ?: 0.02f,
             stickSensitivity = prefs[Keys.STICK_SENSITIVITY] ?: 1.25f,
             stickDeadZone = prefs[Keys.STICK_DEAD_ZONE] ?: 0.05f,
             touchpadSensitivity = prefs[Keys.TOUCHPAD_SENSITIVITY] ?: 1.15f,
@@ -166,6 +174,8 @@ class DrivePadRepository(private val context: Context) {
             prefs[Keys.KEEP_AWAKE] = settings.keepScreenAwake
             prefs[Keys.PACKET_RATE_HZ] = settings.packetRateHz
             prefs[Keys.GYRO_DEAD_ZONE] = settings.gyroDeadZone
+            prefs[Keys.STEERING_SENSITIVITY] = settings.steeringSensitivity
+            prefs[Keys.STEERING_DEAD_ZONE] = settings.steeringDeadZone
             prefs[Keys.STICK_SENSITIVITY] = settings.stickSensitivity
             prefs[Keys.STICK_DEAD_ZONE] = settings.stickDeadZone
             prefs[Keys.TOUCHPAD_SENSITIVITY] = settings.touchpadSensitivity
@@ -190,5 +200,26 @@ class DrivePadRepository(private val context: Context) {
             prefs[Keys.LAST_TCP_PORT] ?: 47802,
             prefs[Keys.LAST_PIN] ?: ""
         )
+    }
+
+    suspend fun snoozeUpdate(versionTag: String, durationMs: Long = 12L * 60 * 60 * 1000) {
+        context.drivePadDataStore.edit { prefs ->
+            prefs[Keys.UPDATE_SNOOZED_VERSION] = versionTag
+            prefs[Keys.UPDATE_SNOOZED_UNTIL_MS] = System.currentTimeMillis() + durationMs
+        }
+    }
+
+    suspend fun clearUpdateSnooze() {
+        context.drivePadDataStore.edit { prefs ->
+            prefs.remove(Keys.UPDATE_SNOOZED_VERSION)
+            prefs.remove(Keys.UPDATE_SNOOZED_UNTIL_MS)
+        }
+    }
+
+    suspend fun isUpdateSnoozed(versionTag: String): Boolean {
+        val prefs = context.drivePadDataStore.data.first()
+        val snoozedTag = prefs[Keys.UPDATE_SNOOZED_VERSION] ?: return false
+        val until = prefs[Keys.UPDATE_SNOOZED_UNTIL_MS] ?: 0L
+        return snoozedTag == versionTag && System.currentTimeMillis() < until
     }
 }

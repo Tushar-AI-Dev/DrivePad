@@ -31,6 +31,7 @@ object PresetFactory {
                 aColor = 0xFF2EC7F5, bColor = 0xFF2EC7F5, xColor = 0xFF2EC7F5, yColor = 0xFF2EC7F5
             )
             ControllerPresetId.RACING -> racingControls()
+            ControllerPresetId.FORZA -> forzaControls()
             ControllerPresetId.FPS -> fpsControls()
             ControllerPresetId.PLATFORMER -> platformerControls()
             ControllerPresetId.MINIMAL -> minimalControls()
@@ -239,6 +240,78 @@ object PresetFactory {
             width = 0.11f, height = 0.66f,
             colorHex = 0xFF14261E,
             accentColorHex = 0xFF32D583,
+            axisY = DrivePadAxis.ACCELERATOR
+        )
+    )
+
+    private fun forzaControls(): List<ControlElement> = listOf(
+        // LEFT SIDE: Responsive Forza Precision Racing Wheel (270 deg lock, tuned sensitivity)
+        ControlElement(
+            id = "forza_wheel",
+            type = ControlType.STEERING_WHEEL,
+            label = "FORZA STEER",
+            x = 0.22f, y = 0.57f,
+            width = 0.37f, height = 0.68f,
+            colorHex = 0xFF151824,
+            accentColorHex = 0xFFFF3B6B,
+            cornerRadiusDp = 999f,
+            axisX = DrivePadAxis.STEERING,
+            steeringConfig = SteeringConfig(
+                mode = SteeringMode.RELATIVE,
+                maxRotationDegrees = 270f,
+                sensitivity = 1.15f,
+                deadZone = 0.015f,
+                responseCurve = ResponseCurve.SMOOTH,
+                returnToCenterEnabled = true,
+                returnToCenterSpeed = 3.6f,
+                gyroSteeringEnabled = false
+            )
+        ),
+
+        // TOP TELEMETRY / UTILITY BAR
+        btn("forza_map", "MAP", 0.10f, 0.12f, 0.10f, 0.11f, DrivePadButton.BACK, 0xFF1E2634, 0xFF9FB4CC),
+        btn("forza_cam", "CAM", 0.22f, 0.12f, 0.10f, 0.11f, DrivePadButton.RB, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_rewind", "REWIND", 0.35f, 0.12f, 0.12f, 0.11f, DrivePadButton.Y, 0xFF2A2116, 0xFFF5A623),
+        btn("forza_clutch", "CLUTCH", 0.48f, 0.12f, 0.11f, 0.11f, DrivePadButton.LB, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_horn", "HORN", 0.60f, 0.12f, 0.10f, 0.11f, DrivePadButton.R3, 0xFF1E2634, 0xFF9FB4CC),
+        btn("forza_pause", "PAUSE", 0.90f, 0.12f, 0.10f, 0.11f, DrivePadButton.START, 0xFF1E2634, 0xFF9FB4CC),
+
+        // CENTER RACING ACTION CLUSTER: Shift +/-, Handbrake, ANNA/Quick-Chat D-Pad
+        btn("forza_shift_up", "SHIFT +", 0.50f, 0.34f, 0.12f, 0.16f, DrivePadButton.B, 0xFF18263A, 0xFF2EC7F5),
+        btn("forza_shift_dn", "SHIFT -", 0.64f, 0.34f, 0.12f, 0.16f, DrivePadButton.X, 0xFF18263A, 0xFF2EC7F5),
+        btn("forza_handbrake", "HANDBRAKE", 0.57f, 0.55f, 0.22f, 0.17f, DrivePadButton.A, 0xFF381622, 0xFFFF3B6B),
+        ControlElement(
+            id = "forza_dpad",
+            type = ControlType.DPAD,
+            label = "ANNA",
+            x = 0.57f, y = 0.79f,
+            width = 0.16f, height = 0.24f,
+            colorHex = 0xFF171E2B,
+            accentColorHex = 0xFF9FB4CC,
+            cornerRadiusDp = 22f
+        ),
+
+        // RIGHT SIDE: Analog Brake & Throttle Pedals
+        ControlElement(
+            id = "forza_brake",
+            type = ControlType.SLIDER,
+            label = "BRAKE",
+            x = 0.78f, y = 0.58f,
+            width = 0.10f, height = 0.64f,
+            colorHex = 0xFF251519,
+            accentColorHex = 0xFFF2555A,
+            cornerRadiusDp = 18f,
+            axisY = DrivePadAxis.BRAKE
+        ),
+        ControlElement(
+            id = "forza_throttle",
+            type = ControlType.SLIDER,
+            label = "GAS",
+            x = 0.91f, y = 0.56f,
+            width = 0.11f, height = 0.68f,
+            colorHex = 0xFF14261E,
+            accentColorHex = 0xFF32D583,
+            cornerRadiusDp = 18f,
             axisY = DrivePadAxis.ACCELERATOR
         )
     )

@@ -122,5 +122,18 @@ struct MainContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DrivePadTheme.bgPrimary)
         }
+        .alert(
+            "New Update Available: \(coordinator.availableUpdate?.releaseTag ?? "")",
+            isPresented: $coordinator.showUpdatePrompt
+        ) {
+            Button("Update Now") {
+                Task { await coordinator.installAvailableUpdate() }
+            }
+            Button("Remind Me Later", role: .cancel) {
+                coordinator.remindMeLaterForUpdate()
+            }
+        } message: {
+            Text(coordinator.updateStatusMessage ?? "A new version of DrivePad Companion is ready to download and install.")
+        }
     }
 }

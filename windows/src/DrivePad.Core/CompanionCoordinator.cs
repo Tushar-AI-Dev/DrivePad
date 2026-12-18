@@ -122,15 +122,37 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         Settings = LoadJson<CompanionServerSettings>(Path.Combine(_configDirectory, "settings.json"))
             ?? new CompanionServerSettings();
 
+        var defaults = new List<ControllerMappingProfile>
+        {
+            ControllerMappingProfile.CreateEts2Default(),
+            ControllerMappingProfile.CreateForzaRacing(),
+            ControllerMappingProfile.CreateStandardGamepad()
+        };
         var loadedProfiles = LoadJson<List<ControllerMappingProfile>>(Path.Combine(_configDirectory, "mappings.json"));
-        MappingProfiles = new ObservableCollection<ControllerMappingProfile>(
-            loadedProfiles is { Count: > 0 }
-                ? loadedProfiles
-                : new List<ControllerMappingProfile>
+        List<ControllerMappingProfile> mergedProfiles;
+        if (loadedProfiles is { Count: > 0 })
+        {
+            mergedProfiles = loadedProfiles;
+            var existingIds = new HashSet<string>(mergedProfiles.Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
+            bool addedAny = false;
+            foreach (ControllerMappingProfile def in defaults)
+            {
+                if (!existingIds.Contains(def.Id))
                 {
-                    ControllerMappingProfile.CreateEts2Default(),
-                    ControllerMappingProfile.CreateStandardGamepad()
-                });
+                    mergedProfiles.Add(def);
+                    addedAny = true;
+                }
+            }
+            if (addedAny)
+            {
+                SaveJson(mergedProfiles, Path.Combine(_configDirectory, "mappings.json"));
+            }
+        }
+        else
+        {
+            mergedProfiles = defaults;
+        }
+        MappingProfiles = new ObservableCollection<ControllerMappingProfile>(mergedProfiles);
 
         AvailableBackends = new IControllerBackend[]
         {
@@ -495,6 +517,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
     {
         return presetId.ToLowerInvariant() switch
         {
+            "forza" => "forza_default",
             "ets2" or "ets2_steering" or "racing" => "ets2_default",
             "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
             _ => null

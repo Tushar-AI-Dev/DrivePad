@@ -356,12 +356,19 @@ public sealed class Win32SendInputBackend : IControllerBackend
                 if (state.Brake > 0.12f) desiredKeys.Add(mapping.BrakeKeyCode);
 
                 // Steering -> Pixel-tracked Mouse Steering or A/D keys
+                float steerRuleSens = 1.0f;
+                foreach (AxisMappingRule rule in mapping.AxisRules)
+                {
+                    if (rule.Source == DrivePadAxis.Steering) { steerRuleSens = rule.Sensitivity; break; }
+                }
+                float effectiveSteer = Math.Clamp(state.Steering * Math.Clamp(steerRuleSens, 0.2f, 2.5f), -1.0f, 1.0f);
+
                 if (mapping.MouseSteeringEnabled)
                 {
                     if (emitMouse)
                     {
                         double halfLockPixels = Math.Clamp(mapping.MouseHalfLockPixels, 50, 600);
-                        int targetPixels = (int)Math.Round(state.Steering * halfLockPixels, MidpointRounding.AwayFromZero);
+                        int targetPixels = (int)Math.Round(effectiveSteer * halfLockPixels, MidpointRounding.AwayFromZero);
                         int diff = targetPixels - _emittedMouseSteerPixels;
                         if (diff != 0)
                         {
@@ -374,14 +381,14 @@ public sealed class Win32SendInputBackend : IControllerBackend
                 else
                 {
                     _emittedMouseSteerPixels = 0;
-                    if (MathF.Abs(state.Steering) > 0.10f)
+                    if (MathF.Abs(effectiveSteer) > 0.10f)
                     {
                         int activeSteps = mapping.AnalogPwmSteering
-                            ? Math.Clamp((int)MathF.Round(MathF.Abs(state.Steering) * 10.0f), 1, 10)
+                            ? Math.Clamp((int)MathF.Round(MathF.Abs(effectiveSteer) * 10.0f), 1, 10)
                             : 10;
                         if (_pwmPhase < activeSteps)
                         {
-                            desiredKeys.Add(state.Steering < 0 ? mapping.SteerLeftKeyCode : mapping.SteerRightKeyCode);
+                            desiredKeys.Add(effectiveSteer < 0 ? mapping.SteerLeftKeyCode : mapping.SteerRightKeyCode);
                         }
                     }
                 }

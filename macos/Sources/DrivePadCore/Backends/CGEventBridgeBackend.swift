@@ -206,10 +206,13 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                 }
 
                 // Steering -> Exact integer-tracked Mouse Steering or A/D keys
+                let steerRuleSens = mapping.axisRules.first(where: { $0.source == .steering })?.sensitivity ?? 1.0
+                let effectiveSteer = max(-1.0, min(1.0, state.steering * max(0.2, min(2.5, steerRuleSens))))
+
                 if mapping.cgEventMouseSteeringEnabled {
                     if emitMouse {
                         let halfLockPixels = Double(max(50, min(600, mapping.cgEventMouseHalfLockPixels)))
-                        let targetPixels = Int((Double(state.steering) * halfLockPixels).rounded())
+                        let targetPixels = Int((Double(effectiveSteer) * halfLockPixels).rounded())
                         let diff = targetPixels - s.emittedMouseSteerPixels
                         if diff != 0 {
                             // Rate-limit to max 12 px per 10ms tick so Wine/ETS2 never drops fast turns
@@ -220,12 +223,12 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                     }
                 } else {
                     s.emittedMouseSteerPixels = 0
-                    if abs(state.steering) > 0.10 {
+                    if abs(effectiveSteer) > 0.10 {
                         let activeSteps = mapping.cgEventAnalogPwmSteering
-                            ? max(1, min(10, Int((abs(state.steering) * 10.0).rounded())))
+                            ? max(1, min(10, Int((abs(effectiveSteer) * 10.0).rounded())))
                             : 10
                         if s.pwmPhase < activeSteps {
-                            if state.steering < 0 {
+                            if effectiveSteer < 0 {
                                 desiredKeys.insert(mapping.cgEventSteerLeftKeyCode)
                             } else {
                                 desiredKeys.insert(mapping.cgEventSteerRightKeyCode)

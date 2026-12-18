@@ -77,5 +77,41 @@
             <views:NetworkSettingsView Visibility="{Binding IsNetworkTab, Converter={StaticResource BoolToVis}}" />
             <views:DiagnosticsView Visibility="{Binding IsDiagnosticsTab, Converter={StaticResource BoolToVis}}" />
         </Grid>
+
+        <!-- New Update Available Prompt Overlay -->
+        <Grid Grid.ColumnSpan="2"
+              Visibility="{Binding UpdatePromptVisibility}"
+              Background="#AA070A10">
+            <Border Width="460"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Background="#FF141A26"
+                    BorderBrush="#662EC7F5"
+                    BorderThickness="1.5"
+                    CornerRadius="14"
+                    Padding="22">
+                <StackPanel>
+                    <TextBlock Text="{Binding UpdateBannerTitle}"
+                               FontSize="17" FontWeight="Bold"
+                               Foreground="{StaticResource AccentCyanBrush}" />
+                    <TextBlock Text="{Binding UpdateBannerDetail}"
+                               FontSize="12.5"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,18" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Remind Me Later"
+                                IsEnabled="{Binding IsNotUpdatingApp}"
+                                Command="{Binding RemindLaterCommand}"
+                                Margin="0,0,10,0" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}"
+                                Content="{Binding UpdateButtonText}"
+                                IsEnabled="{Binding IsNotUpdatingApp}"
+                                Command="{Binding ApplyUpdateCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

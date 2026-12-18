@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +66,7 @@ fun HomeScreen(
     val recentIds by viewModel.recentLayoutIds.collectAsState()
     val packetsSent by viewModel.packetsSent.collectAsState()
     val updateInfo by viewModel.updateInfo.collectAsState()
+    val isUpdateNotificationVisible by viewModel.isUpdateNotificationVisible.collectAsState()
     val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
     val updateProgress by viewModel.updateProgress.collectAsState()
     val updateStatusMessage by viewModel.updateStatusMessage.collectAsState()
@@ -112,13 +114,13 @@ fun HomeScreen(
             }
         }
 
-        // Direct In-App Update Banner (if newer GitHub Release exists)
+        // Direct In-App Update Banner (if newer GitHub Release exists and not snoozed)
         val availUpdate = updateInfo
-        if (availUpdate != null && availUpdate.isUpdateAvailable) {
+        if (isUpdateNotificationVisible && availUpdate != null && availUpdate.isUpdateAvailable) {
             item {
                 SectionCard {
                     Text(
-                        text = "Update Available: ${availUpdate.releaseTag}",
+                        text = "New Update Available: ${availUpdate.releaseTag}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = DrivePadColors.AccentCyan
@@ -136,11 +138,22 @@ fun HomeScreen(
                         )
                     } else {
                         Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = { viewModel.downloadAndInstallUpdate(context) },
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Download & Install Update", fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = { viewModel.remindLaterForUpdate() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Remind Me Later")
+                            }
+                            Button(
+                                onClick = { viewModel.downloadAndInstallUpdate(context) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Update Now", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

@@ -6,23 +6,31 @@ import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +57,7 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
 
     val context = LocalContext.current
     val activity = context as? Activity
+    var showSensitivityPanel by remember { mutableStateOf(false) }
 
     DisposableEffect(layout.orientation, settings.keepScreenAwake) {
         val prevOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -84,6 +93,8 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
             haptics = viewModel.haptics,
             hapticsEnabled = settings.hapticFeedback,
             isPreviewOnly = false,
+            steeringSensitivity = settings.steeringSensitivity,
+            steeringDeadZone = settings.steeringDeadZone,
             stickSensitivity = settings.stickSensitivity,
             stickDeadZone = settings.stickDeadZone,
             touchpadSensitivity = settings.touchpadSensitivity,
@@ -131,6 +142,18 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
             }
 
             IconButton(
+                onClick = { showSensitivityPanel = !showSensitivityPanel },
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = "Adjust Sensitivity",
+                    tint = if (showSensitivityPanel) DrivePadColors.AccentCyan else DrivePadColors.TextSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            IconButton(
                 onClick = { viewModel.exitGameplay() },
                 modifier = Modifier.size(28.dp)
             ) {
@@ -139,6 +162,55 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
                     contentDescription = "Exit Gameplay",
                     tint = DrivePadColors.TextSecondary,
                     modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        // Quick In-Race Sensitivity Overlay (adjust Forza/ETS2/Stick sensi without exiting)
+        if (showSensitivityPanel) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 46.dp)
+                    .width(320.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xEE111722))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Live Sensitivity Tuning", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DrivePadColors.AccentCyan)
+                    TextButton(onClick = { showSensitivityPanel = false }) {
+                        Text("Done", fontSize = 11.sp)
+                    }
+                }
+                Text("Steering Wheel: ${String.format("%.2fx", settings.steeringSensitivity)}", fontSize = 11.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.steeringSensitivity.coerceIn(0.4f, 2.2f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(steeringSensitivity = it)) },
+                    valueRange = 0.4f..2.2f
+                )
+                Text("Steering Dead Zone: ${(settings.steeringDeadZone * 100f).toInt()}%", fontSize = 11.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.steeringDeadZone.coerceIn(0f, 0.12f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(steeringDeadZone = it)) },
+                    valueRange = 0f..0.12f
+                )
+                Text("Analog Stick: ${String.format("%.2fx", settings.stickSensitivity)}", fontSize = 11.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.stickSensitivity.coerceIn(0.6f, 2.0f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(stickSensitivity = it)) },
+                    valueRange = 0.6f..2.0f
+                )
+                Text("Camera / Touchpad: ${String.format("%.2fx", settings.touchpadSensitivity)}", fontSize = 11.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.touchpadSensitivity.coerceIn(0.5f, 2.5f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(touchpadSensitivity = it)) },
+                    valueRange = 0.5f..2.5f
                 )
             }
         }
