@@ -5,18 +5,20 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.Display
 import android.view.Surface
-import android.view.WindowManager
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 
-class GyroscopeSteeringSensor(private val context: Context) : SensorEventListener {
+class GyroscopeSteeringSensor(context: Context) : SensorEventListener {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
     private val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     private val rotationMatrix = FloatArray(9)
     private val remappedMatrix = FloatArray(9)
@@ -56,14 +58,10 @@ class GyroscopeSteeringSensor(private val context: Context) : SensorEventListene
         currentRollRadians = 0f
     }
 
-    @Suppress("DEPRECATION")
     private fun currentDisplayRotation(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display?.rotation ?: Surface.ROTATION_0
-        } else {
-            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            wm?.defaultDisplay?.rotation ?: Surface.ROTATION_0
-        }
+        return runCatching {
+            displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+        }.getOrDefault(Surface.ROTATION_0)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
