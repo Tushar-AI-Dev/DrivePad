@@ -2,6 +2,7 @@ package com.drivepad.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -43,13 +45,19 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
     val context = LocalContext.current
     val currentVer = AppUpdater.getCurrentVersionName(context)
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DrivePadColors.BgPrimary),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentAlignment = Alignment.TopCenter
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 860.dp),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         item {
             Text(
                 text = "Settings",
@@ -140,6 +148,13 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
                     onValueChange = { viewModel.updateSettings(settings.copy(touchpadSensitivity = it)) },
                     valueRange = 0.5f..2.5f
                 )
+
+                Text("Gyroscope Steering Sensitivity: ${String.format("%.2fx", settings.gyroSensitivity)}", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                Slider(
+                    value = settings.gyroSensitivity.coerceIn(0.4f, 2.5f),
+                    onValueChange = { viewModel.updateSettings(settings.copy(gyroSensitivity = it)) },
+                    valueRange = 0.4f..2.5f
+                )
             }
         }
 
@@ -218,6 +233,7 @@ fun SettingsScreen(viewModel: DrivePadViewModel) {
                     }
                 }
             }
+        }
         }
     }
 }

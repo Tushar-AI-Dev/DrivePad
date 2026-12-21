@@ -177,18 +177,18 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
             ButtonMappingRule(source: .lookRight, hidButtonIndex: 27, cgKeyCode: 22, keyLabel: "6 (Look R)"),
             ButtonMappingRule(source: .dashboardNav, hidButtonIndex: 28, cgKeyCode: 34, keyLabel: "I (Dashboard)"),
             ButtonMappingRule(source: .vehicleReset, hidButtonIndex: 29, cgKeyCode: 99, keyLabel: "F3 (Reset)"),
-            ButtonMappingRule(source: .custom1, hidButtonIndex: 30, cgKeyCode: nil, keyLabel: "Custom 1"),
-            ButtonMappingRule(source: .custom2, hidButtonIndex: 31, cgKeyCode: nil, keyLabel: "Custom 2"),
-            ButtonMappingRule(source: .custom3, hidButtonIndex: 32, cgKeyCode: nil, keyLabel: "Custom 3")
+            ButtonMappingRule(source: .custom1, hidButtonIndex: 30, cgKeyCode: 17, keyLabel: "T (Trailer)"),
+            ButtonMappingRule(source: .custom2, hidButtonIndex: 31, cgKeyCode: 31, keyLabel: "O (Beacon)"),
+            ButtonMappingRule(source: .custom3, hidButtonIndex: 32, cgKeyCode: 9, keyLabel: "V (Diff Lock)")
         ]
     )
 
     public static let forzaDefault = ControllerMappingProfile(
         id: "forza_default",
         name: "Forza Horizon / Motorsport",
-        description: "Tuned for Forza racing: responsive 270 deg steering, throttle/brake, handbrake, shift +/-, clutch & rewind.",
+        description: "Tuned for Forza racing: smooth progressive steering, throttle/brake, handbrake, shift +/-, clutch, rewind, photo & telemetry.",
         axisRules: [
-            AxisMappingRule(source: .steering, targetHidAxis: .x, deadZone: 0.015, sensitivity: 1.15),
+            AxisMappingRule(source: .steering, targetHidAxis: .x, deadZone: 0.01, sensitivity: 1.05),
             AxisMappingRule(source: .leftStickY, targetHidAxis: .y),
             AxisMappingRule(source: .rightStickX, targetHidAxis: .rx),
             AxisMappingRule(source: .rightStickY, targetHidAxis: .ry),
@@ -213,7 +213,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
             ButtonMappingRule(source: .indicatorLeft, hidButtonIndex: 13, cgKeyCode: 33, keyLabel: "["),
             ButtonMappingRule(source: .indicatorRight, hidButtonIndex: 14, cgKeyCode: 30, keyLabel: "]"),
             ButtonMappingRule(source: .hazardLights, hidButtonIndex: 15, cgKeyCode: 3, keyLabel: "F"),
-            ButtonMappingRule(source: .headlights, hidButtonIndex: 16, cgKeyCode: 37, keyLabel: "L"),
+            ButtonMappingRule(source: .headlights, hidButtonIndex: 16, cgKeyCode: 37, keyLabel: "L (Lights)"),
             ButtonMappingRule(source: .horn, hidButtonIndex: 17, cgKeyCode: 4, keyLabel: "H (Horn)"),
             ButtonMappingRule(source: .wipers, hidButtonIndex: 18, cgKeyCode: 35, keyLabel: "P"),
             ButtonMappingRule(source: .cruiseControl, hidButtonIndex: 19, cgKeyCode: 8, keyLabel: "C"),
@@ -227,8 +227,8 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
             ButtonMappingRule(source: .lookRight, hidButtonIndex: 27, cgKeyCode: 124, keyLabel: "Right Arrow"),
             ButtonMappingRule(source: .dashboardNav, hidButtonIndex: 28, cgKeyCode: 17, keyLabel: "T (Telemetry)"),
             ButtonMappingRule(source: .vehicleReset, hidButtonIndex: 29, cgKeyCode: 15, keyLabel: "R (Rewind)"),
-            ButtonMappingRule(source: .custom1, hidButtonIndex: 30, cgKeyCode: nil, keyLabel: "Custom 1"),
-            ButtonMappingRule(source: .custom2, hidButtonIndex: 31, cgKeyCode: nil, keyLabel: "Custom 2"),
+            ButtonMappingRule(source: .custom1, hidButtonIndex: 30, cgKeyCode: 3, keyLabel: "F (Look Back)"),
+            ButtonMappingRule(source: .custom2, hidButtonIndex: 31, cgKeyCode: 35, keyLabel: "P (Photo Mode)"),
             ButtonMappingRule(source: .custom3, hidButtonIndex: 32, cgKeyCode: nil, keyLabel: "Custom 3")
         ],
         cgEventTriggersAsMouseClicks: false,

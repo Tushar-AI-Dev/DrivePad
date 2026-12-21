@@ -519,7 +519,7 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         {
             "forza" => "forza_default",
             "ets2" or "ets2_steering" or "racing" => "ets2_default",
-            "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
+            "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" or "touchpad" => "standard_gamepad",
             _ => null
         };
     }

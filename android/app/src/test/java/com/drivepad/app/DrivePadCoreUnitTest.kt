@@ -121,7 +121,17 @@ class DrivePadCoreUnitTest {
 
         val forza = PresetFactory.createPresetLayout(ControllerPresetId.FORZA)
         assertTrue(forza.controls.any { it.id == "forza_wheel" })
+        assertTrue(forza.controls.any { it.id == "forza_photo" })
+        assertTrue(forza.controls.any { it.id == "forza_telem" })
         assertTrue(forza.controls.any { it.primaryButton == DrivePadButton.A })
         assertTrue(forza.controls.any { it.primaryButton == DrivePadButton.Y })
+
+        val ets2 = PresetFactory.createPresetLayout(ControllerPresetId.ETS2)
+        assertTrue(ets2.controls.any { it.id == "ets2_trailer" })
+        assertTrue(ets2.controls.any { it.id == "ets2_cam" })
+        assertTrue(ets2.controls.any { it.id == "ets2_map" })
+
+        val touchpad = PresetFactory.createPresetLayout(ControllerPresetId.TOUCHPAD)
+        assertTrue(touchpad.controls.any { it.id == "tp_pad" })
     }
 }

@@ -398,7 +398,7 @@ public final class CompanionCoordinator: ObservableObject {
             return "forza_default"
         case "ets2", "ets2_steering", "racing":
             return "ets2_default"
-        case "xbox", "playstation", "generic", "generic_gamepad", "fps", "platformer", "minimal":
+        case "xbox", "playstation", "generic", "generic_gamepad", "fps", "platformer", "minimal", "touchpad":
             return "standard_gamepad"
         default:
             return nil

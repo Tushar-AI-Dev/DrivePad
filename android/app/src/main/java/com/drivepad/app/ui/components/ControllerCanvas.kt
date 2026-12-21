@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,7 @@ fun InteractiveControllerCanvas(
     isPreviewOnly: Boolean = false,
     steeringSensitivity: Float = 1.0f,
     steeringDeadZone: Float = 0.02f,
+    gyroSensitivity: Float = 1.25f,
     stickSensitivity: Float = 1.25f,
     stickDeadZone: Float = 0.05f,
     touchpadSensitivity: Float = 1.15f,
@@ -126,7 +128,9 @@ fun InteractiveControllerCanvas(
                         isPreviewOnly = isPreviewOnly,
                         steeringSensitivity = steeringSensitivity,
                         steeringDeadZone = steeringDeadZone,
-                        onFlagsChanged = onFlagsChanged
+                        gyroSensitivity = gyroSensitivity,
+                        onFlagsChanged = onFlagsChanged,
+                        onInputChanged = onInputChanged
                     )
                     ControlType.SLIDER, ControlType.TRIGGER -> AnalogPedalOrTriggerControl(
                         control = control,
@@ -183,12 +187,15 @@ private fun SteeringWheelControl(
     isPreviewOnly: Boolean,
     steeringSensitivity: Float = 1.0f,
     steeringDeadZone: Float = 0.02f,
-    onFlagsChanged: (Boolean, Boolean) -> Unit
+    gyroSensitivity: Float = 1.25f,
+    onFlagsChanged: (Boolean, Boolean) -> Unit,
+    onInputChanged: () -> Unit
 ) {
-    val effectiveConfig = remember(control.steeringConfig, steeringSensitivity, steeringDeadZone) {
+    val effectiveConfig = remember(control.steeringConfig, steeringSensitivity, steeringDeadZone, gyroSensitivity) {
         control.steeringConfig.copy(
             sensitivity = (control.steeringConfig.sensitivity * steeringSensitivity).coerceIn(0.25f, 3.0f),
-            deadZone = maxOf(control.steeringConfig.deadZone, steeringDeadZone).coerceIn(0f, 0.25f)
+            deadZone = maxOf(control.steeringConfig.deadZone, steeringDeadZone).coerceIn(0f, 0.25f),
+            gyroSensitivity = gyroSensitivity.coerceIn(0.4f, 2.5f)
         )
     }
     val engine = remember(control.id) { SteeringWheelEngine(effectiveConfig) }
@@ -267,6 +274,7 @@ private fun SteeringWheelControl(
                                     activePointerId = down.id
                                     engine.onPointerDown(down.position.x - cx, down.position.y - cy)
                                     haptics.tick(hapticsEnabled)
+                                    onInputChanged()
                                     down.consume()
                                 }
                             } else {
@@ -274,6 +282,7 @@ private fun SteeringWheelControl(
                                 if (tracked == null || !tracked.pressed) {
                                     activePointerId = null
                                     engine.onPointerUp()
+                                    onInputChanged()
                                 } else {
                                     engine.onPointerMove(tracked.position.x - cx, tracked.position.y - cy)
                                     tracked.consume()
@@ -719,9 +728,14 @@ private fun TouchAreaControl(
     var active by remember { mutableStateOf(false) }
     var activePointerId by remember { mutableStateOf<PointerId?>(null) }
     var lastPos by remember { mutableStateOf(Offset.Zero) }
-    var lastMoveNs by remember { mutableStateOf(0L) }
-    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+    var downTimeMs by remember { mutableStateOf(0L) }
+    var totalTravelDp by remember { mutableFloatStateOf(0f) }
+    var maxPointerCount by remember { mutableIntStateOf(0) }
+    var pendingDpX by remember { mutableFloatStateOf(0f) }
+    var pendingDpY by remember { mutableFloatStateOf(0f) }
+    var tapClickAxis by remember { mutableStateOf<DrivePadAxis?>(null) }
     val curSens = androidx.compose.runtime.rememberUpdatedState(touchpadSensitivity)
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
 
     val accent = Color(control.accentColorHex)
     val bg = Color(control.colorHex)
@@ -729,12 +743,49 @@ private fun TouchAreaControl(
     val axisX = control.axisX ?: DrivePadAxis.RIGHT_STICK_X
     val axisY = control.axisY ?: DrivePadAxis.RIGHT_STICK_Y
 
-    LaunchedEffect(active, isPreviewOnly) {
-        if (!active || isPreviewOnly) return@LaunchedEffect
-        while (active) {
-            delay(20L)
-            if (System.nanoTime() - lastMoveNs > 30_000_000L) {
+    // Emit crisp laptop-style tap click (1-finger = Left Click / RT, 2-finger = Right Click / LT)
+    LaunchedEffect(tapClickAxis) {
+        val clickAxis = tapClickAxis ?: return@LaunchedEffect
+        accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 1.0f))
+        onInputChanged()
+        delay(55L)
+        accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 0.0f))
+        onInputChanged()
+        tapClickAxis = null
+    }
+
+    // Drain accumulated dp movement at 120 Hz so micro-glides never get dropped or deadzoned
+    LaunchedEffect(control.id, isPreviewOnly) {
+        if (isPreviewOnly) return@LaunchedEffect
+        var wasZero = true
+        while (true) {
+            delay(8L)
+            val sens = curSens.value.coerceIn(0.4f, 3.0f)
+            val drainX = pendingDpX * 0.72f
+            val drainY = pendingDpY * 0.72f
+            pendingDpX -= drainX
+            pendingDpY -= drainY
+            if (abs(pendingDpX) < 0.02f) pendingDpX = 0f
+            if (abs(pendingDpY) < 0.02f) pendingDpY = 0f
+
+            fun mapDpStepToAxis(dpStep: Float): Float {
+                val mag = abs(dpStep)
+                if (mag < 0.03f) return 0f
+                // Laptop trackpad curve: non-vanishing low-speed precision + smooth acceleration
+                val scaled = (0.048f * mag + 0.0045f * mag * mag) * sens
+                return (scaled.coerceIn(0.02f, 1.0f)) * kotlin.math.sign(dpStep)
+            }
+
+            val outX = mapDpStepToAxis(drainX)
+            val outY = mapDpStepToAxis(drainY)
+            if (outX != 0f || outY != 0f) {
+                wasZero = false
+                accumulator.setControlAxes(control.id, mapOf(axisX to outX, axisY to outY))
+                onInputChanged()
+            } else if (!wasZero) {
+                wasZero = true
                 accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
+                onInputChanged()
             }
         }
     }
@@ -745,35 +796,53 @@ private fun TouchAreaControl(
             .clip(shape)
             .background(bg)
             .border(1.5.dp, if (active) accent else DrivePadColors.BorderSubtle, shape)
-            .onSizeChanged { sizePx = it }
             .then(
                 if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            val pressedCount = event.changes.count { it.pressed }
+                            if (pressedCount > maxPointerCount) {
+                                maxPointerCount = pressedCount
+                            }
+
                             if (activePointerId == null) {
                                 val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
                                 if (down != null) {
                                     activePointerId = down.id
                                     active = true
                                     lastPos = down.position
-                                    lastMoveNs = System.nanoTime()
+                                    downTimeMs = System.currentTimeMillis()
+                                    totalTravelDp = 0f
+                                    maxPointerCount = pressedCount.coerceAtLeast(1)
                                     down.consume()
                                 }
                             } else {
                                 val tracked = event.changes.firstOrNull { it.id == activePointerId }
                                 if (tracked == null || !tracked.pressed) {
+                                    val elapsed = System.currentTimeMillis() - downTimeMs
+                                    if (elapsed < 240L && totalTravelDp < 12f) {
+                                        tapClickAxis = if (maxPointerCount >= 2) {
+                                            DrivePadAxis.LEFT_TRIGGER
+                                        } else {
+                                            DrivePadAxis.RIGHT_TRIGGER
+                                        }
+                                    }
                                     activePointerId = null
                                     active = false
+                                    maxPointerCount = 0
+                                    pendingDpX = 0f
+                                    pendingDpY = 0f
                                     accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
                                     onInputChanged()
                                 } else {
-                                    val sens = curSens.value.coerceIn(0.4f, 3.0f)
-                                    val dx = (((tracked.position.x - lastPos.x) / (sizePx.width * 0.12f).coerceAtLeast(1f)) * sens).coerceIn(-1f, 1f)
-                                    val dy = (((tracked.position.y - lastPos.y) / (sizePx.height * 0.12f).coerceAtLeast(1f)) * sens).coerceIn(-1f, 1f)
+                                    val dxDp = (tracked.position.x - lastPos.x) / density
+                                    val dyDp = (tracked.position.y - lastPos.y) / density
                                     lastPos = tracked.position
-                                    lastMoveNs = System.nanoTime()
-                                    accumulator.setControlAxes(control.id, mapOf(axisX to dx, axisY to dy))
+                                    totalTravelDp += kotlin.math.hypot(dxDp.toDouble(), dyDp.toDouble()).toFloat()
+                                    // Single-finger drag moves cursor; 2-finger slide also moves cleanly
+                                    pendingDpX = (pendingDpX + dxDp).coerceIn(-80f, 80f)
+                                    pendingDpY = (pendingDpY + dyDp).coerceIn(-80f, 80f)
                                     tracked.consume()
                                 }
                             }
@@ -783,12 +852,20 @@ private fun TouchAreaControl(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = control.label,
-            color = if (active) accent else DrivePadColors.TextMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
+            Text(
+                text = control.label,
+                color = if (active) accent else DrivePadColors.TextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Drag to Move • Tap = Click • 2-Tap = Right Click",
+                color = DrivePadColors.TextMuted,
+                fontSize = 9.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -855,13 +932,16 @@ private fun GamepadButtonControl(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(4.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(3.dp)) {
             Text(
                 text = control.label,
                 color = if (isActiveVisual) DrivePadColors.TextPrimary else DrivePadColors.TextSecondary,
-                fontSize = 11.sp,
+                fontSize = if (control.label.length > 8) 9.5.sp else 11.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             if (control.toggleMode) {
                 Box(

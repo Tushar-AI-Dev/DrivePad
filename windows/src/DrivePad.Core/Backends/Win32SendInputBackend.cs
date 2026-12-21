@@ -460,7 +460,7 @@ public sealed class Win32SendInputBackend : IControllerBackend
         float mag = MathF.Abs(axis);
         if (mag <= deadZone) return 0f;
         float rescaled = Math.Clamp((mag - deadZone) / Math.Max(0.05f, 1.0f - deadZone), 0f, 1f);
-        float curved = 0.45f * rescaled + 0.55f * (rescaled * rescaled);
+        float curved = 0.62f * rescaled + 0.38f * (rescaled * rescaled);
         return MathF.CopySign(curved * maxPixelsPerTick, axis);
     }
 

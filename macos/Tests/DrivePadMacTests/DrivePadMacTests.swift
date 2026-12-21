@@ -152,6 +152,7 @@ final class DrivePadMacTests: XCTestCase {
         let forza = ControllerMappingProfile.forzaDefault
         XCTAssertEqual(forza.id, "forza_default")
         XCTAssertEqual(CompanionCoordinator.recommendedProfileId(forPreset: "forza"), "forza_default")
+        XCTAssertEqual(CompanionCoordinator.recommendedProfileId(forPreset: "touchpad"), "standard_gamepad")
         XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .steering && $0.targetHidAxis == .x }))
         XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .accelerator && $0.targetHidAxis == .rz }))
     }

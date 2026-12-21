@@ -93,8 +93,8 @@ public sealed class ControllerMappingProfile
     public float MouseSteeringSensitivity { get; set; } = 10.0f;
     public int MouseHalfLockPixels { get; set; } = 180;
     public bool RightStickMouseLookEnabled { get; set; } = true;
-    public float RightStickMouseSensitivity { get; set; } = 7.0f;
-    public float RightStickDeadZone { get; set; } = 0.06f;
+    public float RightStickMouseSensitivity { get; set; } = 10.0f;
+    public float RightStickDeadZone { get; set; } = 0.012f;
     public bool TriggersAsMouseClicks { get; set; } = true;
     public bool AnalogPwmSteering { get; set; } = false;
     public bool ForwardExtraButtonsAsKeyboard { get; set; } = true;
@@ -122,15 +122,16 @@ public sealed class ControllerMappingProfile
     {
         Id = "forza_default",
         Name = "Forza Horizon / Motorsport",
-        Description = "Tuned for Forza racing: responsive 270° steering, analog triggers, handbrake, shift +/-, clutch & rewind.",
+        Description = "Tuned for Forza racing: smooth progressive steering, analog triggers, handbrake, shift +/-, clutch, rewind, photo & telemetry.",
         AnalogPwmSteering = true,
         TriggersAsMouseClicks = false,
-        ForwardExtraButtonsAsKeyboard = false,
+        ForwardExtraButtonsAsKeyboard = true,
         RightStickMouseLookEnabled = true,
-        RightStickMouseSensitivity = 7.0f,
+        RightStickMouseSensitivity = 9.0f,
+        RightStickDeadZone = 0.012f,
         AxisRules = new List<AxisMappingRule>
         {
-            new(DrivePadAxis.Steering, HidTargetAxis.X, deadZone: 0.015f, sensitivity: 1.15f),
+            new(DrivePadAxis.Steering, HidTargetAxis.X, deadZone: 0.01f, sensitivity: 1.05f),
             new(DrivePadAxis.LeftStickY, HidTargetAxis.Y),
             new(DrivePadAxis.RightStickX, HidTargetAxis.Rx),
             new(DrivePadAxis.RightStickY, HidTargetAxis.Ry),
@@ -190,9 +191,9 @@ public sealed class ControllerMappingProfile
         new(DrivePadButton.LookRight, 27, 0x36, "6 (Look R)"),
         new(DrivePadButton.DashboardNav, 28, 0x49, "I (Dashboard)"),
         new(DrivePadButton.VehicleReset, 29, 0x72, "F3 (Reset)"),
-        new(DrivePadButton.Custom1, 30, null, "Custom 1"),
-        new(DrivePadButton.Custom2, 31, null, "Custom 2"),
-        new(DrivePadButton.Custom3, 32, null, "Custom 3")
+        new(DrivePadButton.Custom1, 30, 0x54, "T (Trailer)"),
+        new(DrivePadButton.Custom2, 31, 0x4F, "O (Beacon)"),
+        new(DrivePadButton.Custom3, 32, 0x56, "V (Diff Lock)")
     };
 
     public static List<ButtonMappingRule> CreateForzaButtonRules() => new()
@@ -212,7 +213,7 @@ public sealed class ControllerMappingProfile
         new(DrivePadButton.IndicatorLeft, 13, 0xDB, "["),
         new(DrivePadButton.IndicatorRight, 14, 0xDD, "]"),
         new(DrivePadButton.HazardLights, 15, 0x46, "F"),
-        new(DrivePadButton.Headlights, 16, 0x4C, "L"),
+        new(DrivePadButton.Headlights, 16, 0x4C, "L (Lights)"),
         new(DrivePadButton.Horn, 17, 0x48, "H (Horn)"),
         new(DrivePadButton.Wipers, 18, 0x50, "P"),
         new(DrivePadButton.CruiseControl, 19, 0x43, "C"),
@@ -226,8 +227,8 @@ public sealed class ControllerMappingProfile
         new(DrivePadButton.LookRight, 27, 0x27, "Right Arrow"),
         new(DrivePadButton.DashboardNav, 28, 0x54, "T (Telemetry)"),
         new(DrivePadButton.VehicleReset, 29, 0x52, "R (Rewind)"),
-        new(DrivePadButton.Custom1, 30, null, "Custom 1"),
-        new(DrivePadButton.Custom2, 31, null, "Custom 2"),
+        new(DrivePadButton.Custom1, 30, 0x46, "F (Look Back)"),
+        new(DrivePadButton.Custom2, 31, 0x50, "P (Photo Mode)"),
         new(DrivePadButton.Custom3, 32, null, "Custom 3")
     };
 }

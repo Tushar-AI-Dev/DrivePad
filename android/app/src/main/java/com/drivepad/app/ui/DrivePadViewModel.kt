@@ -262,6 +262,26 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         haptics.click(settings.value.hapticFeedback)
     }
 
+    fun setActiveWheelGyroEnabled(enabled: Boolean) {
+        val current = activeLayout.value
+        var changed = false
+        val updatedControls = current.controls.map { ctrl ->
+            if (ctrl.type == com.drivepad.app.domain.model.ControlType.STEERING_WHEEL &&
+                ctrl.steeringConfig.gyroSteeringEnabled != enabled) {
+                changed = true
+                ctrl.copy(steeringConfig = ctrl.steeringConfig.copy(gyroSteeringEnabled = enabled))
+            } else {
+                ctrl
+            }
+        }
+        if (changed) {
+            saveLayout(current.copy(controls = updatedControls))
+        }
+        if (enabled) {
+            gyroSensor.calibrateCenter()
+        }
+    }
+
     fun checkForUpdates(silent: Boolean = false) {
         if (_isCheckingUpdate.value) return
         viewModelScope.launch {

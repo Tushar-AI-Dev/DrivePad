@@ -101,7 +101,10 @@ class SteeringWheelEngine(
         val maxDeg = config.maxRotationDegrees.coerceAtLeast(45f)
 
         if (!isTouchActive && config.returnToCenterEnabled && abs(rawWheelDegrees) > 0.05f) {
-            val decay = (1f - config.returnToCenterSpeed * dt * 2.4f).coerceIn(0f, 1f)
+            // Smooth proportional self-centering that gently settles near 0 degrees without harsh snap
+            val progress = (abs(rawWheelDegrees) / maxDeg).coerceIn(0.15f, 1f)
+            val rate = config.returnToCenterSpeed * (1.8f + 1.1f * progress)
+            val decay = (1f - rate * dt).coerceIn(0f, 1f)
             rawWheelDegrees *= decay
             if (abs(rawWheelDegrees) < 0.25f) {
                 rawWheelDegrees = 0f
@@ -118,8 +121,8 @@ class SteeringWheelEngine(
         }
 
         val shaped = applyDeadZoneAndCurve(combined, config.deadZone, config.responseCurve)
-        // Crisp exponential filter prevents micro-step jitter with negligible latency at 120Hz
-        val alpha = (dt * 55f).coerceIn(0.35f, 1f)
+        // Interpolate smoothly between 60 Hz touch frames on the 120 Hz physics loop with negligible lag
+        val alpha = (dt * 30f).coerceIn(0.20f, 0.85f)
         smoothedOutput += (shaped - smoothedOutput) * alpha
         if (abs(smoothedOutput) < 0.0005f && shaped == 0f) {
             smoothedOutput = 0f

@@ -264,6 +264,7 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                     isPreviewOnly = false,
                     steeringSensitivity = settings.steeringSensitivity,
                     steeringDeadZone = settings.steeringDeadZone,
+                    gyroSensitivity = settings.gyroSensitivity,
                     stickSensitivity = settings.stickSensitivity,
                     stickDeadZone = settings.stickDeadZone,
                     touchpadSensitivity = settings.touchpadSensitivity,

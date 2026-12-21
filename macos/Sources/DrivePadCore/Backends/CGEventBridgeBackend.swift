@@ -237,10 +237,10 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                     }
                 }
 
-                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look
+                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look & Laptop Touchpad
                 if emitMouse && mapping.cgEventRightStickMouseLookEnabled {
-                    s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.06, maxPixelsPerTick: 7.0)
-                    s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.06, maxPixelsPerTick: 7.0)
+                    s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.012, maxPixelsPerTick: 10.0)
+                    s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.012, maxPixelsPerTick: 10.0)
                     let moveX = Int(s.mouseLookAccumX.rounded(.towardZero))
                     let moveY = Int(s.mouseLookAccumY.rounded(.towardZero))
                     s.mouseLookAccumX -= Float(moveX)
@@ -306,7 +306,7 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         let mag = abs(axis)
         guard mag > deadZone else { return 0 }
         let rescaled = max(0, min(1, (mag - deadZone) / max(0.05, 1.0 - deadZone)))
-        let curved = 0.45 * rescaled + 0.55 * (rescaled * rescaled)
+        let curved = 0.62 * rescaled + 0.38 * (rescaled * rescaled)
         return (axis >= 0 ? 1 : -1) * curved * maxPixelsPerTick
     }
 

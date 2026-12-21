@@ -35,6 +35,7 @@ class DrivePadRepository(private val context: Context) {
         val KEEP_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val PACKET_RATE_HZ = intPreferencesKey("packet_rate_hz")
         val GYRO_DEAD_ZONE = floatPreferencesKey("gyro_dead_zone")
+        val GYRO_SENSITIVITY = floatPreferencesKey("gyro_sensitivity")
         val STEERING_SENSITIVITY = floatPreferencesKey("steering_sensitivity")
         val STEERING_DEAD_ZONE = floatPreferencesKey("steering_dead_zone")
         val STICK_SENSITIVITY = floatPreferencesKey("stick_sensitivity")
@@ -55,9 +56,17 @@ class DrivePadRepository(private val context: Context) {
             defaults
         } else {
             val saved = runCatching { LayoutJsonCodec.decodeLayouts(raw) }.getOrElse { defaults }
-            val existingIds = saved.map { it.id }.toSet()
+            val defaultsById = defaults.associateBy { it.id }
+            val refreshed = saved.map { layout ->
+                if (layout.id.startsWith("preset_") && layout.lastModifiedEpochMs == 0L) {
+                    defaultsById[layout.id] ?: layout
+                } else {
+                    layout
+                }
+            }
+            val existingIds = refreshed.map { it.id }.toSet()
             val missingDefaults = defaults.filterNot { it.id in existingIds }
-            saved + missingDefaults
+            refreshed + missingDefaults
         }
     }
 
@@ -75,7 +84,8 @@ class DrivePadRepository(private val context: Context) {
             hapticFeedback = prefs[Keys.HAPTICS] ?: true,
             keepScreenAwake = prefs[Keys.KEEP_AWAKE] ?: true,
             packetRateHz = prefs[Keys.PACKET_RATE_HZ] ?: 120,
-            gyroDeadZone = prefs[Keys.GYRO_DEAD_ZONE] ?: 0.02f,
+            gyroDeadZone = prefs[Keys.GYRO_DEAD_ZONE] ?: 0.015f,
+            gyroSensitivity = prefs[Keys.GYRO_SENSITIVITY] ?: 1.25f,
             steeringSensitivity = prefs[Keys.STEERING_SENSITIVITY] ?: 1.0f,
             steeringDeadZone = prefs[Keys.STEERING_DEAD_ZONE] ?: 0.02f,
             stickSensitivity = prefs[Keys.STICK_SENSITIVITY] ?: 1.25f,
@@ -174,6 +184,7 @@ class DrivePadRepository(private val context: Context) {
             prefs[Keys.KEEP_AWAKE] = settings.keepScreenAwake
             prefs[Keys.PACKET_RATE_HZ] = settings.packetRateHz
             prefs[Keys.GYRO_DEAD_ZONE] = settings.gyroDeadZone
+            prefs[Keys.GYRO_SENSITIVITY] = settings.gyroSensitivity
             prefs[Keys.STEERING_SENSITIVITY] = settings.steeringSensitivity
             prefs[Keys.STEERING_DEAD_ZONE] = settings.steeringDeadZone
             prefs[Keys.STICK_SENSITIVITY] = settings.stickSensitivity

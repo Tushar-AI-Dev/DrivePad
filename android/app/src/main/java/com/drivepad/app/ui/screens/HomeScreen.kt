@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drivepad.app.domain.model.ConnectionStatus
@@ -82,13 +84,19 @@ fun HomeScreen(
         mgr?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null
     }
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DrivePadColors.BgPrimary),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentAlignment = Alignment.TopCenter
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 860.dp),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -168,7 +176,10 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         val isConnected = connection is ConnectionStatus.Connected
                         Box(
                             modifier = Modifier
@@ -187,7 +198,7 @@ fun HomeScreen(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when (val c = connection) {
                                     is ConnectionStatus.Connected -> "Connected to ${c.hostName}"
@@ -197,6 +208,8 @@ fun HomeScreen(
                                 },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color = DrivePadColors.TextPrimary
                             )
                             Text(
@@ -206,6 +219,8 @@ fun HomeScreen(
                                     else -> "Open Connections to pair with your Windows PC or Mac"
                                 },
                                 fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 color = DrivePadColors.TextSecondary
                             )
                         }
@@ -313,7 +328,7 @@ fun HomeScreen(
                 color = DrivePadColors.TextPrimary
             )
         }
-        items(layouts.take(5), key = { it.id }) { layout ->
+        items(layouts, key = { it.id }) { layout ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -325,11 +340,19 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(layout.name, fontWeight = FontWeight.SemiBold, color = DrivePadColors.TextPrimary)
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        layout.name,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = DrivePadColors.TextPrimary
+                    )
                     Text(
                         text = "${layout.presetId.subtitle}",
                         fontSize = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         color = DrivePadColors.TextSecondary
                     )
                 }
@@ -368,6 +391,7 @@ fun HomeScreen(
                     color = DrivePadColors.TextSecondary
                 )
             }
+        }
         }
     }
 }

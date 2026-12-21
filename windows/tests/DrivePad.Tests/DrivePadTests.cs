@@ -272,6 +272,7 @@ public sealed class DrivePadTests
         Assert.False(DrivePad.Core.Services.WindowsAppUpdater.IsNewerVersion("1.0.8", "1.0.9"));
         Assert.Equal("ets2_default", CompanionCoordinator.RecommendedProfileIdForPreset("ets2_steering"));
         Assert.Equal("forza_default", CompanionCoordinator.RecommendedProfileIdForPreset("forza"));
+        Assert.Equal("standard_gamepad", CompanionCoordinator.RecommendedProfileIdForPreset("touchpad"));
 
         var forza = ControllerMappingProfile.CreateForzaRacing();
         Assert.Equal("forza_default", forza.Id);

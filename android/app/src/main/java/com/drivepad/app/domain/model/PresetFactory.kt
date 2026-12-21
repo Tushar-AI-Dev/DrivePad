@@ -32,6 +32,7 @@ object PresetFactory {
             )
             ControllerPresetId.RACING -> racingControls()
             ControllerPresetId.FORZA -> forzaControls()
+            ControllerPresetId.TOUCHPAD -> touchpadControls()
             ControllerPresetId.FPS -> fpsControls()
             ControllerPresetId.PLATFORMER -> platformerControls()
             ControllerPresetId.MINIMAL -> minimalControls()
@@ -54,8 +55,8 @@ object PresetFactory {
             id = "ets2_wheel",
             type = ControlType.STEERING_WHEEL,
             label = "STEERING",
-            x = 0.21f, y = 0.58f,
-            width = 0.34f, height = 0.64f,
+            x = 0.195f, y = 0.60f,
+            width = 0.33f, height = 0.64f,
             colorHex = 0xFF141A24,
             accentColorHex = 0xFF2EC7F5,
             cornerRadiusDp = 999f,
@@ -64,48 +65,55 @@ object PresetFactory {
                 mode = SteeringMode.RELATIVE,
                 maxRotationDegrees = 450f,
                 sensitivity = 1.0f,
-                deadZone = 0.02f,
+                deadZone = 0.015f,
                 responseCurve = ResponseCurve.SMOOTH,
                 returnToCenterEnabled = true,
-                returnToCenterSpeed = 2.6f,
+                returnToCenterSpeed = 2.8f,
                 gyroSteeringEnabled = false
             )
         ),
 
-        // TOP/CENTER STRIP: Secondary Truck Systems (no overlap with wheel or pedals)
-        btn("ets2_look_l", "LOOK L", 0.08f, 0.14f, 0.09f, 0.11f, DrivePadButton.LOOK_LEFT, 0xFF232C3D, 0xFF9FB4CC),
-        btn("ets2_look_r", "LOOK R", 0.18f, 0.14f, 0.09f, 0.11f, DrivePadButton.LOOK_RIGHT, 0xFF232C3D, 0xFF9FB4CC),
-        btn("ets2_ind_l", "◀ BLINK", 0.29f, 0.14f, 0.09f, 0.11f, DrivePadButton.INDICATOR_LEFT, 0xFF1E2634, 0xFFF5A623, toggle = true),
-        btn("ets2_hazard", "HAZARD", 0.39f, 0.14f, 0.09f, 0.11f, DrivePadButton.HAZARD_LIGHTS, 0xFF331B1E, 0xFFF2555A, toggle = true),
-        btn("ets2_ind_r", "BLINK ▶", 0.49f, 0.14f, 0.09f, 0.11f, DrivePadButton.INDICATOR_RIGHT, 0xFF1E2634, 0xFFF5A623, toggle = true),
-        btn("ets2_dash", "DASH", 0.59f, 0.14f, 0.08f, 0.11f, DrivePadButton.DASHBOARD_NAV, 0xFF1E2634, 0xFF2EC7F5),
-        btn("ets2_cam", "CAM", 0.68f, 0.14f, 0.08f, 0.11f, DrivePadButton.CAMERA_CYCLE, 0xFF1E2634, 0xFF2EC7F5),
-        btn("ets2_reset", "RESET", 0.92f, 0.14f, 0.09f, 0.11f, DrivePadButton.VEHICLE_RESET, 0xFF331B1E, 0xFFF2555A),
+        // TOP ORGANIZED COCKPIT STRIP: Look, Camera, Map, Blinkers, Hazard, Trailer, Beacon, Pause
+        btn("ets2_look_l", "LOOK L", 0.065f, 0.11f, 0.085f, 0.11f, DrivePadButton.LOOK_LEFT, 0xFF232C3D, 0xFF9FB4CC),
+        btn("ets2_look_r", "LOOK R", 0.160f, 0.11f, 0.085f, 0.11f, DrivePadButton.LOOK_RIGHT, 0xFF232C3D, 0xFF9FB4CC),
+        btn("ets2_cam", "CAM", 0.255f, 0.11f, 0.085f, 0.11f, DrivePadButton.CAMERA_CYCLE, 0xFF1E2634, 0xFF2EC7F5),
+        btn("ets2_map", "MAP", 0.350f, 0.11f, 0.085f, 0.11f, DrivePadButton.BACK, 0xFF1E2634, 0xFF2EC7F5),
+        btn("ets2_ind_l", "◀ BLINK", 0.450f, 0.11f, 0.090f, 0.11f, DrivePadButton.INDICATOR_LEFT, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2_hazard", "HAZARD", 0.550f, 0.11f, 0.090f, 0.11f, DrivePadButton.HAZARD_LIGHTS, 0xFF331B1E, 0xFFF2555A, toggle = true),
+        btn("ets2_ind_r", "BLINK ▶", 0.650f, 0.11f, 0.090f, 0.11f, DrivePadButton.INDICATOR_RIGHT, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2_trailer", "TRAILER", 0.750f, 0.11f, 0.090f, 0.11f, DrivePadButton.CUSTOM_1, 0xFF1E2634, 0xFF32D583),
+        btn("ets2_beacon", "BEACON", 0.850f, 0.11f, 0.085f, 0.11f, DrivePadButton.CUSTOM_2, 0xFF2B2016, 0xFFF5A623, toggle = true),
+        btn("ets2_pause", "PAUSE", 0.940f, 0.11f, 0.080f, 0.11f, DrivePadButton.START, 0xFF1E2634, 0xFF9FB4CC),
 
-        // CENTER CONSOLE: Parking brake, Handbrake, Engine brake, Retarder, Engine, Lights, Wipers, Cruise, Horn
-        btn("ets2_engine", "ENGINE", 0.44f, 0.32f, 0.10f, 0.13f, DrivePadButton.ENGINE_START_STOP, 0xFF1A2A22, 0xFF32D583),
-        btn("ets2_park", "PARK BRK", 0.44f, 0.48f, 0.10f, 0.12f, DrivePadButton.PARKING_BRAKE, 0xFF331B1E, 0xFFF2555A, toggle = true),
-        btn("ets2_handbrk", "HANDBRK", 0.44f, 0.64f, 0.10f, 0.12f, DrivePadButton.HANDBRAKE, 0xFF2B2016, 0xFFF5A623),
-        btn("ets2_engbrk", "ENG BRK", 0.44f, 0.80f, 0.10f, 0.12f, DrivePadButton.ENGINE_BRAKE, 0xFF1E2634, 0xFF2EC7F5),
+        // CENTER CONSOLE COLUMN 1 (x = 0.42): Ignition & Brakes
+        btn("ets2_engine", "ENGINE", 0.42f, 0.32f, 0.105f, 0.135f, DrivePadButton.ENGINE_START_STOP, 0xFF1A2A22, 0xFF32D583),
+        btn("ets2_park", "PARK BRK", 0.42f, 0.49f, 0.105f, 0.135f, DrivePadButton.PARKING_BRAKE, 0xFF331B1E, 0xFFF2555A, toggle = true),
+        btn("ets2_handbrk", "HANDBRK", 0.42f, 0.66f, 0.105f, 0.135f, DrivePadButton.HANDBRAKE, 0xFF2B2016, 0xFFF5A623),
+        btn("ets2_engbrk", "ENG BRK", 0.42f, 0.84f, 0.105f, 0.135f, DrivePadButton.ENGINE_BRAKE, 0xFF1E2634, 0xFF2EC7F5),
 
-        btn("ets2_lights", "LIGHTS", 0.56f, 0.32f, 0.10f, 0.12f, DrivePadButton.HEADLIGHTS, 0xFF1E2634, 0xFFF5A623, toggle = true),
-        btn("ets2_wipers", "WIPERS", 0.56f, 0.48f, 0.10f, 0.12f, DrivePadButton.WIPERS, 0xFF1E2634, 0xFF2EC7F5, toggle = true),
-        btn("ets2_cruise", "CRUISE", 0.56f, 0.64f, 0.10f, 0.12f, DrivePadButton.CRUISE_CONTROL, 0xFF1A2A22, 0xFF32D583, toggle = true),
-        btn("ets2_horn", "HORN", 0.56f, 0.80f, 0.10f, 0.12f, DrivePadButton.HORN, 0xFF2B2016, 0xFFF5A623),
+        // CENTER CONSOLE COLUMN 2 (x = 0.54): Cab Systems
+        btn("ets2_lights", "LIGHTS", 0.54f, 0.32f, 0.105f, 0.135f, DrivePadButton.HEADLIGHTS, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("ets2_wipers", "WIPERS", 0.54f, 0.49f, 0.105f, 0.135f, DrivePadButton.WIPERS, 0xFF1E2634, 0xFF2EC7F5, toggle = true),
+        btn("ets2_cruise", "CRUISE", 0.54f, 0.66f, 0.105f, 0.135f, DrivePadButton.CRUISE_CONTROL, 0xFF1A2A22, 0xFF32D583, toggle = true),
+        btn("ets2_horn", "HORN", 0.54f, 0.84f, 0.105f, 0.135f, DrivePadButton.HORN, 0xFF2B2016, 0xFFF5A623),
 
-        // GEARBOX & RETARDER
-        btn("ets2_gear_up", "GEAR +", 0.68f, 0.34f, 0.10f, 0.15f, DrivePadButton.RB, 0xFF192638, 0xFF2EC7F5),
-        btn("ets2_gear_dn", "GEAR -", 0.68f, 0.53f, 0.10f, 0.15f, DrivePadButton.LB, 0xFF192638, 0xFF2EC7F5),
-        btn("ets2_ret_up", "RET +", 0.68f, 0.71f, 0.10f, 0.12f, DrivePadButton.RETARDER_UP, 0xFF232C3D, 0xFFF5A623),
-        btn("ets2_ret_dn", "RET -", 0.68f, 0.85f, 0.10f, 0.12f, DrivePadButton.RETARDER_DOWN, 0xFF232C3D, 0xFFF5A623),
+        // CENTER CONSOLE COLUMN 3 (x = 0.66): Gearbox & Retarder
+        btn("ets2_gear_up", "GEAR +", 0.66f, 0.32f, 0.105f, 0.135f, DrivePadButton.RB, 0xFF192638, 0xFF2EC7F5),
+        btn("ets2_gear_dn", "GEAR -", 0.66f, 0.49f, 0.105f, 0.135f, DrivePadButton.LB, 0xFF192638, 0xFF2EC7F5),
+        btn("ets2_ret_up", "RET +", 0.66f, 0.66f, 0.105f, 0.135f, DrivePadButton.RETARDER_UP, 0xFF232C3D, 0xFFF5A623),
+        btn("ets2_ret_dn", "RET -", 0.66f, 0.84f, 0.105f, 0.135f, DrivePadButton.RETARDER_DOWN, 0xFF232C3D, 0xFFF5A623),
+
+        // RIGHT SIDE TOP: Dashboard & Reset above Pedals
+        btn("ets2_dash", "DASH", 0.80f, 0.25f, 0.10f, 0.10f, DrivePadButton.DASHBOARD_NAV, 0xFF1E2634, 0xFF2EC7F5),
+        btn("ets2_reset", "RESET", 0.92f, 0.25f, 0.10f, 0.10f, DrivePadButton.VEHICLE_RESET, 0xFF331B1E, 0xFFF2555A),
 
         // RIGHT SIDE: Analog Brake / Reverse Pedal & Analog Accelerator Pedal (0.0 .. 1.0)
         ControlElement(
             id = "ets2_brake",
             type = ControlType.SLIDER,
             label = "BRAKE / REV",
-            x = 0.80f, y = 0.60f,
-            width = 0.10f, height = 0.62f,
+            x = 0.80f, y = 0.62f,
+            width = 0.10f, height = 0.58f,
             colorHex = 0xFF251519,
             accentColorHex = 0xFFF2555A,
             cornerRadiusDp = 18f,
@@ -116,8 +124,8 @@ object PresetFactory {
             id = "ets2_accel",
             type = ControlType.SLIDER,
             label = "THROTTLE",
-            x = 0.92f, y = 0.58f,
-            width = 0.10f, height = 0.66f,
+            x = 0.92f, y = 0.61f,
+            width = 0.10f, height = 0.60f,
             colorHex = 0xFF14261E,
             accentColorHex = 0xFF32D583,
             cornerRadiusDp = 18f,
@@ -245,47 +253,51 @@ object PresetFactory {
     )
 
     private fun forzaControls(): List<ControlElement> = listOf(
-        // LEFT SIDE: Responsive Forza Precision Racing Wheel (270 deg lock, tuned sensitivity)
+        // LEFT SIDE: Smooth Progressive Forza Racing Wheel (240 deg lock, anti-jitter curve)
         ControlElement(
             id = "forza_wheel",
             type = ControlType.STEERING_WHEEL,
             label = "FORZA STEER",
-            x = 0.22f, y = 0.57f,
-            width = 0.37f, height = 0.68f,
+            x = 0.20f, y = 0.58f,
+            width = 0.34f, height = 0.66f,
             colorHex = 0xFF151824,
             accentColorHex = 0xFFFF3B6B,
             cornerRadiusDp = 999f,
             axisX = DrivePadAxis.STEERING,
             steeringConfig = SteeringConfig(
                 mode = SteeringMode.RELATIVE,
-                maxRotationDegrees = 270f,
-                sensitivity = 1.15f,
-                deadZone = 0.015f,
-                responseCurve = ResponseCurve.SMOOTH,
+                maxRotationDegrees = 240f,
+                sensitivity = 1.05f,
+                deadZone = 0.01f,
+                responseCurve = ResponseCurve.PROGRESSIVE,
                 returnToCenterEnabled = true,
-                returnToCenterSpeed = 3.6f,
+                returnToCenterSpeed = 3.8f,
                 gyroSteeringEnabled = false
             )
         ),
 
-        // TOP TELEMETRY / UTILITY BAR
-        btn("forza_map", "MAP", 0.10f, 0.12f, 0.10f, 0.11f, DrivePadButton.BACK, 0xFF1E2634, 0xFF9FB4CC),
-        btn("forza_cam", "CAM", 0.22f, 0.12f, 0.10f, 0.11f, DrivePadButton.RB, 0xFF1E2634, 0xFF2EC7F5),
-        btn("forza_rewind", "REWIND", 0.35f, 0.12f, 0.12f, 0.11f, DrivePadButton.Y, 0xFF2A2116, 0xFFF5A623),
-        btn("forza_clutch", "CLUTCH", 0.48f, 0.12f, 0.11f, 0.11f, DrivePadButton.LB, 0xFF1E2634, 0xFF2EC7F5),
-        btn("forza_horn", "HORN", 0.60f, 0.12f, 0.10f, 0.11f, DrivePadButton.R3, 0xFF1E2634, 0xFF9FB4CC),
-        btn("forza_pause", "PAUSE", 0.90f, 0.12f, 0.10f, 0.11f, DrivePadButton.START, 0xFF1E2634, 0xFF9FB4CC),
+        // TOP SPECIAL FORZA BAR: Map, Camera, Rewind, Photo Mode, Telemetry, Lights, Look Back, Pause
+        btn("forza_map", "MAP", 0.065f, 0.11f, 0.090f, 0.11f, DrivePadButton.BACK, 0xFF1E2634, 0xFF9FB4CC),
+        btn("forza_cam", "CAM", 0.170f, 0.11f, 0.090f, 0.11f, DrivePadButton.RB, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_rewind", "REWIND", 0.285f, 0.11f, 0.110f, 0.11f, DrivePadButton.Y, 0xFF2A2116, 0xFFF5A623),
+        btn("forza_photo", "PHOTO", 0.405f, 0.11f, 0.100f, 0.11f, DrivePadButton.CUSTOM_2, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_telem", "TELEMETRY", 0.525f, 0.11f, 0.115f, 0.11f, DrivePadButton.DASHBOARD_NAV, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_lights", "LIGHTS", 0.645f, 0.11f, 0.095f, 0.11f, DrivePadButton.HEADLIGHTS, 0xFF1E2634, 0xFFF5A623, toggle = true),
+        btn("forza_look_b", "LOOK BACK", 0.760f, 0.11f, 0.110f, 0.11f, DrivePadButton.CUSTOM_1, 0xFF1E2634, 0xFF9FB4CC),
+        btn("forza_pause", "PAUSE", 0.910f, 0.11f, 0.100f, 0.11f, DrivePadButton.START, 0xFF1E2634, 0xFF9FB4CC),
 
-        // CENTER RACING ACTION CLUSTER: Shift +/-, Handbrake, ANNA/Quick-Chat D-Pad
-        btn("forza_shift_up", "SHIFT +", 0.50f, 0.34f, 0.12f, 0.16f, DrivePadButton.B, 0xFF18263A, 0xFF2EC7F5),
-        btn("forza_shift_dn", "SHIFT -", 0.64f, 0.34f, 0.12f, 0.16f, DrivePadButton.X, 0xFF18263A, 0xFF2EC7F5),
-        btn("forza_handbrake", "HANDBRAKE", 0.57f, 0.55f, 0.22f, 0.17f, DrivePadButton.A, 0xFF381622, 0xFFFF3B6B),
+        // CENTER RACING ACTION CLUSTER: Clutch, Shift +/-, Handbrake, Horn, ANNA / Forza Link D-Pad
+        btn("forza_clutch", "CLUTCH", 0.45f, 0.31f, 0.115f, 0.15f, DrivePadButton.LB, 0xFF1E2634, 0xFF2EC7F5),
+        btn("forza_shift_up", "SHIFT +", 0.59f, 0.31f, 0.125f, 0.15f, DrivePadButton.B, 0xFF18263A, 0xFF2EC7F5),
+        btn("forza_shift_dn", "SHIFT -", 0.45f, 0.50f, 0.115f, 0.15f, DrivePadButton.X, 0xFF18263A, 0xFF2EC7F5),
+        btn("forza_handbrake", "HANDBRAKE", 0.59f, 0.50f, 0.145f, 0.16f, DrivePadButton.A, 0xFF381622, 0xFFFF3B6B),
+        btn("forza_horn", "HORN", 0.45f, 0.73f, 0.115f, 0.15f, DrivePadButton.HORN, 0xFF2B2016, 0xFFF5A623),
         ControlElement(
             id = "forza_dpad",
             type = ControlType.DPAD,
             label = "ANNA",
-            x = 0.57f, y = 0.79f,
-            width = 0.16f, height = 0.24f,
+            x = 0.60f, y = 0.75f,
+            width = 0.145f, height = 0.25f,
             colorHex = 0xFF171E2B,
             accentColorHex = 0xFF9FB4CC,
             cornerRadiusDp = 22f
@@ -296,8 +308,8 @@ object PresetFactory {
             id = "forza_brake",
             type = ControlType.SLIDER,
             label = "BRAKE",
-            x = 0.78f, y = 0.58f,
-            width = 0.10f, height = 0.64f,
+            x = 0.79f, y = 0.59f,
+            width = 0.10f, height = 0.62f,
             colorHex = 0xFF251519,
             accentColorHex = 0xFFF2555A,
             cornerRadiusDp = 18f,
@@ -307,12 +319,61 @@ object PresetFactory {
             id = "forza_throttle",
             type = ControlType.SLIDER,
             label = "GAS",
-            x = 0.91f, y = 0.56f,
-            width = 0.11f, height = 0.68f,
+            x = 0.92f, y = 0.57f,
+            width = 0.11f, height = 0.66f,
             colorHex = 0xFF14261E,
             accentColorHex = 0xFF32D583,
             cornerRadiusDp = 18f,
             axisY = DrivePadAxis.ACCELERATOR
+        )
+    )
+
+    private fun touchpadControls(): List<ControlElement> = listOf(
+        ControlElement(
+            id = "tp_pad",
+            type = ControlType.TOUCH_AREA,
+            label = "LAPTOP TOUCHPAD",
+            x = 0.40f, y = 0.45f,
+            width = 0.72f, height = 0.64f,
+            colorHex = 0xFF131924,
+            accentColorHex = 0xFF2EC7F5,
+            cornerRadiusDp = 20f,
+            axisX = DrivePadAxis.RIGHT_STICK_X,
+            axisY = DrivePadAxis.RIGHT_STICK_Y
+        ),
+        ControlElement(
+            id = "tp_left_click",
+            type = ControlType.TRIGGER,
+            label = "LEFT CLICK",
+            x = 0.22f, y = 0.87f,
+            width = 0.35f, height = 0.15f,
+            colorHex = 0xFF182432,
+            accentColorHex = 0xFF2EC7F5,
+            cornerRadiusDp = 16f,
+            axisY = DrivePadAxis.RIGHT_TRIGGER
+        ),
+        ControlElement(
+            id = "tp_right_click",
+            type = ControlType.TRIGGER,
+            label = "RIGHT CLICK",
+            x = 0.59f, y = 0.87f,
+            width = 0.33f, height = 0.15f,
+            colorHex = 0xFF182432,
+            accentColorHex = 0xFFF5A623,
+            cornerRadiusDp = 16f,
+            axisY = DrivePadAxis.LEFT_TRIGGER
+        ),
+        btn("tp_esc", "ESC", 0.87f, 0.18f, 0.18f, 0.14f, DrivePadButton.START, 0xFF1E2634, 0xFF9FB4CC),
+        btn("tp_enter", "ENTER", 0.87f, 0.36f, 0.18f, 0.15f, DrivePadButton.A, 0xFF14261E, 0xFF32D583),
+        ControlElement(
+            id = "tp_arrows",
+            type = ControlType.DPAD,
+            label = "ARROWS",
+            x = 0.87f, y = 0.70f,
+            width = 0.18f, height = 0.36f,
+            colorHex = 0xFF171E2B,
+            accentColorHex = 0xFF9FB4CC,
+            cornerRadiusDp = 24f
         )
     )
 
