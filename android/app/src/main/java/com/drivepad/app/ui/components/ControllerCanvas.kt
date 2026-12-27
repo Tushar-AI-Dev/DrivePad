@@ -61,6 +61,7 @@ import com.drivepad.app.input.PedalEngine
 import com.drivepad.app.input.SteeringWheelEngine
 import com.drivepad.app.protocol.DrivePadAxis
 import com.drivepad.app.ui.theme.DrivePadColors
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -84,6 +85,7 @@ fun InteractiveControllerCanvas(
     stickDeadZone: Float = 0.05f,
     touchpadSensitivity: Float = 1.15f,
     onFlagsChanged: (steeringActive: Boolean, gyroActive: Boolean) -> Unit = { _, _ -> },
+    onTouchpadActivityChanged: (Boolean) -> Unit = {},
     onInputChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +163,7 @@ fun InteractiveControllerCanvas(
                         accumulator = accumulator,
                         touchpadSensitivity = touchpadSensitivity,
                         isPreviewOnly = isPreviewOnly,
+                        onTouchpadActivityChanged = onTouchpadActivityChanged,
                         onInputChanged = onInputChanged
                     )
                     ControlType.BUTTON -> GamepadButtonControl(
@@ -413,7 +416,10 @@ private fun AnalogPedalOrTriggerControl(
     val bg = Color(control.colorHex)
     val shape = RoundedCornerShape(control.cornerRadiusDp.dp)
     val axis = control.axisY ?: control.axisX ?: DrivePadAxis.ACCELERATOR
-    val isHorizontal = sizePx.width > sizePx.height * 1.15f
+    val isTapClickTrigger = control.id == "tp_left_click" ||
+        control.id == "tp_right_click" ||
+        (control.type == ControlType.TRIGGER && control.label.contains("CLICK", ignoreCase = true))
+    val isHorizontal = !isTapClickTrigger && sizePx.width > sizePx.height * 1.15f
 
     Box(
         modifier = Modifier
@@ -423,19 +429,19 @@ private fun AnalogPedalOrTriggerControl(
             .border(1.5.dp, if (value > 0.02f) accent else DrivePadColors.BorderSubtle, shape)
             .onSizeChanged { sizePx = it }
             .then(
-                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id) {
+                if (isPreviewOnly) Modifier else Modifier.pointerInput(control.id, isTapClickTrigger) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
-                            val horiz = sizePx.width > sizePx.height * 1.15f
+                            val horiz = !isTapClickTrigger && sizePx.width > sizePx.height * 1.15f
                             if (activePointerId == null) {
                                 val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
                                 if (down != null) {
                                     activePointerId = down.id
-                                    val v = if (horiz) {
-                                        PedalEngine.computeHorizontalTravel(down.position.x, sizePx.width.toFloat())
-                                    } else {
-                                        PedalEngine.computeTravel(down.position.y, sizePx.height.toFloat())
+                                    val v = when {
+                                        isTapClickTrigger -> 1.0f
+                                        horiz -> PedalEngine.computeHorizontalTravel(down.position.x, sizePx.width.toFloat())
+                                        else -> PedalEngine.computeTravel(down.position.y, sizePx.height.toFloat())
                                     }
                                     value = v
                                     accumulator.setControlAxes(control.id, mapOf(axis to v))
@@ -451,10 +457,10 @@ private fun AnalogPedalOrTriggerControl(
                                     accumulator.setControlAxes(control.id, mapOf(axis to 0f))
                                     onInputChanged()
                                 } else {
-                                    val v = if (horiz) {
-                                        PedalEngine.computeHorizontalTravel(tracked.position.x, sizePx.width.toFloat())
-                                    } else {
-                                        PedalEngine.computeTravel(tracked.position.y, sizePx.height.toFloat())
+                                    val v = when {
+                                        isTapClickTrigger -> 1.0f
+                                        horiz -> PedalEngine.computeHorizontalTravel(tracked.position.x, sizePx.width.toFloat())
+                                        else -> PedalEngine.computeTravel(tracked.position.y, sizePx.height.toFloat())
                                     }
                                     value = v
                                     accumulator.setControlAxes(control.id, mapOf(axis to v))
@@ -466,7 +472,21 @@ private fun AnalogPedalOrTriggerControl(
                 }
             )
     ) {
-        if (isHorizontal) {
+        if (isTapClickTrigger) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (value > 0.5f) accent.copy(alpha = 0.30f) else Color.Transparent),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = control.label,
+                    color = if (value > 0.5f) DrivePadColors.TextPrimary else DrivePadColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else if (isHorizontal) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -729,12 +749,12 @@ private class TouchpadDeltaBuffer {
 
     @Synchronized
     fun drainStep(): Pair<Float, Float> {
-        val sx = pendingX * 0.72f
-        val sy = pendingY * 0.72f
+        val sx = pendingX * 0.78f
+        val sy = pendingY * 0.78f
         pendingX -= sx
         pendingY -= sy
-        if (abs(pendingX) < 0.02f) pendingX = 0f
-        if (abs(pendingY) < 0.02f) pendingY = 0f
+        if (abs(pendingX) < 0.015f) pendingX = 0f
+        if (abs(pendingY) < 0.015f) pendingY = 0f
         return sx to sy
     }
 
@@ -751,18 +771,19 @@ private fun TouchAreaControl(
     accumulator: LiveControllerStateAccumulator,
     touchpadSensitivity: Float,
     isPreviewOnly: Boolean,
+    onTouchpadActivityChanged: (Boolean) -> Unit,
     onInputChanged: () -> Unit
 ) {
-    var active by remember { mutableStateOf(false) }
-    var activePointerId by remember { mutableStateOf<PointerId?>(null) }
-    var lastPos by remember { mutableStateOf(Offset.Zero) }
-    var downTimeMs by remember { mutableStateOf(0L) }
-    var totalTravelDp by remember { mutableFloatStateOf(0f) }
-    var maxPointerCount by remember { mutableIntStateOf(0) }
+    var active by remember(control.id) { mutableStateOf(false) }
+    var activePointerId by remember(control.id) { mutableStateOf<PointerId?>(null) }
+    var lastPos by remember(control.id) { mutableStateOf(Offset.Zero) }
+    var downTimeMs by remember(control.id) { mutableStateOf(0L) }
+    var totalTravelDp by remember(control.id) { mutableFloatStateOf(0f) }
+    var maxPointerCount by remember(control.id) { mutableIntStateOf(0) }
     val deltaBuffer = remember(control.id) { TouchpadDeltaBuffer() }
-    var tapTriggerSeq by remember { mutableIntStateOf(0) }
-    var tapTriggerAxis by remember { mutableStateOf<DrivePadAxis?>(null) }
+    val tapChannel = remember(control.id) { Channel<DrivePadAxis>(Channel.UNLIMITED) }
     val curSens = androidx.compose.runtime.rememberUpdatedState(touchpadSensitivity)
+    val curActivityCb = androidx.compose.runtime.rememberUpdatedState(onTouchpadActivityChanged)
     val density = LocalDensity.current.density.coerceAtLeast(1f)
 
     val accent = Color(control.accentColorHex)
@@ -771,15 +792,30 @@ private fun TouchAreaControl(
     val axisX = control.axisX ?: DrivePadAxis.RIGHT_STICK_X
     val axisY = control.axisY ?: DrivePadAxis.RIGHT_STICK_Y
 
-    // Emit crisp laptop-style tap click on every tap sequence (1-finger = Left Click / RT, 2-finger = Right Click / LT)
-    LaunchedEffect(tapTriggerSeq) {
-        val clickAxis = tapTriggerAxis ?: return@LaunchedEffect
-        if (tapTriggerSeq <= 0) return@LaunchedEffect
-        accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 1.0f))
-        onInputChanged()
-        delay(60L)
-        accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 0.0f))
-        onInputChanged()
+    DisposableEffect(control.id) {
+        onDispose {
+            tapChannel.close()
+            accumulator.setControlAxes(control.id, emptyMap())
+            accumulator.setControlAxes("${control.id}_tap", emptyMap())
+            curActivityCb.value(false)
+        }
+    }
+
+    // Sequentially emit crisp laptop-style tap clicks (even on rapid double-taps!)
+    LaunchedEffect(control.id, isPreviewOnly) {
+        if (isPreviewOnly) return@LaunchedEffect
+        for (clickAxis in tapChannel) {
+            curActivityCb.value(true)
+            accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 1.0f))
+            onInputChanged()
+            delay(45L)
+            accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 0.0f))
+            onInputChanged()
+            delay(30L)
+            if (!active) {
+                curActivityCb.value(false)
+            }
+        }
     }
 
     // Drain accumulated dp movement at 120 Hz so micro-glides never get dropped or deadzoned
@@ -793,22 +829,26 @@ private fun TouchAreaControl(
 
             fun mapDpStepToAxis(dpStep: Float): Float {
                 val mag = abs(dpStep)
-                if (mag < 0.04f) return 0f
-                // Laptop trackpad curve: clean low-speed cursor precision + smooth acceleration
-                val scaled = (0.14f * mag + 0.012f * mag * mag) * sens
-                return (scaled.coerceIn(0.08f, 1.0f)) * kotlin.math.sign(dpStep)
+                if (mag < 0.015f) return 0f
+                // Laptop trackpad curve: whisper-light 1px micro-precision + smooth acceleration
+                val scaled = (0.16f * mag + 0.014f * mag * mag) * sens
+                return (scaled.coerceIn(0.09f, 1.0f)) * kotlin.math.sign(dpStep)
             }
 
             val outX = mapDpStepToAxis(drainX)
             val outY = mapDpStepToAxis(drainY)
             if (outX != 0f || outY != 0f) {
                 wasZero = false
+                curActivityCb.value(true)
                 accumulator.setControlAxes(control.id, mapOf(axisX to outX, axisY to outY))
                 onInputChanged()
             } else if (!wasZero) {
                 wasZero = true
                 accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
                 onInputChanged()
+                if (!active) {
+                    curActivityCb.value(false)
+                }
             }
         }
     }
@@ -834,6 +874,7 @@ private fun TouchAreaControl(
                                 if (down != null) {
                                     activePointerId = down.id
                                     active = true
+                                    curActivityCb.value(true)
                                     lastPos = down.position
                                     downTimeMs = System.currentTimeMillis()
                                     totalTravelDp = 0f
@@ -845,12 +886,14 @@ private fun TouchAreaControl(
                                 if (tracked == null || !tracked.pressed) {
                                     val elapsed = System.currentTimeMillis() - downTimeMs
                                     if (elapsed < 240L && totalTravelDp < 12f) {
-                                        tapTriggerAxis = if (maxPointerCount >= 2) {
+                                        val clickAxis = if (maxPointerCount >= 2) {
                                             DrivePadAxis.LEFT_TRIGGER
                                         } else {
                                             DrivePadAxis.RIGHT_TRIGGER
                                         }
-                                        tapTriggerSeq++
+                                        tapChannel.trySend(clickAxis)
+                                    } else {
+                                        curActivityCb.value(false)
                                     }
                                     activePointerId = null
                                     active = false

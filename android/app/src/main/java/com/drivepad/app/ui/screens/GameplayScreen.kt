@@ -94,6 +94,16 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
 
     val wheelGyroEnabled = layout.controls.any { it.steeringConfig.gyroSteeringEnabled }
     val hasWheelControl = layout.controls.any { it.type == com.drivepad.app.domain.model.ControlType.STEERING_WHEEL }
+    val isTouchpadLayout = layout.presetId == com.drivepad.app.domain.model.ControllerPresetId.TOUCHPAD
+    var isTouchAreaInteracting by remember(layout.id) { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(layout.id, hasWheelControl, wheelGyroEnabled, isTouchpadLayout, isTouchAreaInteracting) {
+        viewModel.updateActiveFlags(
+            steeringActive = hasWheelControl,
+            gyroActive = wheelGyroEnabled,
+            touchpadActive = isTouchpadLayout || isTouchAreaInteracting
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -115,7 +125,19 @@ fun GameplayScreen(viewModel: DrivePadViewModel) {
             stickDeadZone = settings.stickDeadZone,
             touchpadSensitivity = settings.touchpadSensitivity,
             onFlagsChanged = { steeringActive, gyroActive ->
-                viewModel.updateActiveFlags(steeringActive, gyroActive)
+                viewModel.updateActiveFlags(
+                    steeringActive = steeringActive,
+                    gyroActive = gyroActive,
+                    touchpadActive = isTouchpadLayout || isTouchAreaInteracting
+                )
+            },
+            onTouchpadActivityChanged = { active ->
+                isTouchAreaInteracting = active
+                viewModel.updateActiveFlags(
+                    steeringActive = hasWheelControl,
+                    gyroActive = wheelGyroEnabled,
+                    touchpadActive = isTouchpadLayout || active
+                )
             },
             onInputChanged = { viewModel.notifyInputChanged() },
             modifier = Modifier

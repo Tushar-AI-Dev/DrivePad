@@ -101,6 +101,12 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
 
     @Volatile
     private var activeInputFlags: Int = 0
+    @Volatile
+    private var lastSteeringActiveFlag: Boolean = false
+    @Volatile
+    private var lastGyroActiveFlag: Boolean = false
+    @Volatile
+    private var lastTouchpadActiveFlag: Boolean = false
     private val layoutSaveMutex = Mutex()
 
     init {
@@ -140,10 +146,20 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         _pairingPin.value = pin
     }
 
-    fun updateActiveFlags(steeringActive: Boolean, gyroActive: Boolean) {
+    fun updateActiveFlags(
+        steeringActive: Boolean = lastSteeringActiveFlag,
+        gyroActive: Boolean = lastGyroActiveFlag,
+        touchpadActive: Boolean = lastTouchpadActiveFlag
+    ) {
+        lastSteeringActiveFlag = steeringActive
+        lastGyroActiveFlag = gyroActive
+        lastTouchpadActiveFlag = touchpadActive
         var f = 0
         if (steeringActive) f = f or DrivePadProtocolConstants.FLAG_STEERING_ACTIVE
         if (gyroActive) f = f or DrivePadProtocolConstants.FLAG_GYRO_ACTIVE
+        if (touchpadActive || activeLayout.value.presetId == ControllerPresetId.TOUCHPAD) {
+            f = f or DrivePadProtocolConstants.FLAG_TOUCHPAD_ACTIVE
+        }
         activeInputFlags = f
     }
 
@@ -194,7 +210,12 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.markLayoutUsed(layoutId)
             val chosen = layouts.value.firstOrNull { it.id == layoutId }
+                ?: PresetFactory.allDefaultLayouts().firstOrNull { it.id == layoutId }
             if (chosen != null) {
+                val hasWheel = chosen.controls.any { it.type == com.drivepad.app.domain.model.ControlType.STEERING_WHEEL }
+                val wheelGyro = chosen.controls.any { it.steeringConfig.gyroSteeringEnabled }
+                val isTouchpad = chosen.presetId == ControllerPresetId.TOUCHPAD
+                updateActiveFlags(steeringActive = hasWheel, gyroActive = wheelGyro, touchpadActive = isTouchpad)
                 viewModelScope.launch(Dispatchers.IO) {
                     networkClient.sendLayoutSync(chosen)
                 }

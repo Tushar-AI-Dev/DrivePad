@@ -25,7 +25,8 @@ public enum PacketFlags : byte
     NeutralReset = 1 << 0,
     SteeringActive = 1 << 1,
     GyroActive = 1 << 2,
-    Heartbeat = 1 << 3
+    Heartbeat = 1 << 3,
+    TouchpadActive = 1 << 4
 }
 
 /// <summary>

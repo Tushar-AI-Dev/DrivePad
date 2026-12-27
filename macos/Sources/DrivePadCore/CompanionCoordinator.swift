@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import Combine
+import AppKit
 import DrivePadProtocol
 
 /// Top-level coordinator bridging network receivers, pairing state, settings persistence,
@@ -31,6 +32,7 @@ public final class CompanionCoordinator: ObservableObject {
     private let tcpServer = TCPControlServer()
     private let beacon = DiscoveryBeaconBroadcaster()
     private let configDirectory: URL
+    private var accessibilityWatchTask: Task<Void, Never>?
 
     public var activeBackend: any ControllerBackend {
         availableBackends.first(where: { $0.id == settings.selectedBackendId }) ?? availableBackends[0]
@@ -203,10 +205,41 @@ public final class CompanionCoordinator: ObservableObject {
         backendStatus = status
         appendLog("Backend '\(backend.displayName)' -> \(backendStatus.shortLabel)")
         refreshSystemControllers()
+
+        if backend.id == "cgevent_bridge", case .unavailable = status {
+            startAccessibilityWatcher()
+        } else {
+            accessibilityWatchTask?.cancel()
+            accessibilityWatchTask = nil
+        }
     }
 
     public func requestAccessibilityPermission() {
-        _ = CGEventBridgeBackend.isAccessibilityTrusted(prompt: true)
+        let granted = CGEventBridgeBackend.isAccessibilityTrusted(prompt: true)
+        if !granted {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                NSWorkspace.shared.open(url)
+            }
+            startAccessibilityWatcher()
+        } else {
+            Task { await connectSelectedBackend() }
+        }
+    }
+
+    private func startAccessibilityWatcher() {
+        accessibilityWatchTask?.cancel()
+        accessibilityWatchTask = Task { [weak self] in
+            for _ in 0..<120 {
+                try? await Task.sleep(for: .seconds(1.5))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                if CGEventBridgeBackend.isAccessibilityTrusted(prompt: false) {
+                    self.appendLog("macOS Accessibility permission detected — activating CGEvent Mouse & Touchpad Bridge")
+                    await self.connectSelectedBackend()
+                    return
+                }
+            }
+        }
     }
 
     public func disconnectDevice(_ deviceId: String) {

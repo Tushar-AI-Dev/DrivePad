@@ -150,10 +150,12 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
                 ApplyButtons(_controller, state, mapping);
                 _controller.SubmitReport();
 
-                if (mapping.DesktopMouseMode && mapping.RightStickMouseLookEnabled)
+                bool touchpadActive = state.Flags.HasFlag(PacketFlags.TouchpadActive);
+                bool useDesktopMouse = touchpadActive || (mapping.DesktopMouseMode && mapping.RightStickMouseLookEnabled);
+                if (useDesktopMouse)
                 {
-                    float dz = Math.Clamp(mapping.RightStickDeadZone, 0f, 0.25f);
-                    float sens = Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
+                    float dz = touchpadActive ? Math.Min(mapping.RightStickDeadZone, 0.008f) : Math.Clamp(mapping.RightStickDeadZone, 0f, 0.25f);
+                    float sens = touchpadActive ? Math.Max(mapping.RightStickMouseSensitivity, 15.0f) : Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
                     _mouseAccumX += Win32SendInputBackend.ComputePrecisionMouseDelta(state.RightStickX, dz, sens);
                     _mouseAccumY += Win32SendInputBackend.ComputePrecisionMouseDelta(state.RightStickY, dz, sens);
                     mouseDx = (int)MathF.Truncate(_mouseAccumX);
@@ -161,7 +163,7 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
                     _mouseAccumX -= mouseDx;
                     _mouseAccumY -= mouseDy;
 
-                    if (mapping.TriggersAsMouseClicks)
+                    if (touchpadActive || mapping.TriggersAsMouseClicks)
                     {
                         bool wantLeft = state.RightTrigger > 0.35f;
                         bool wantRight = state.LeftTrigger > 0.35f;

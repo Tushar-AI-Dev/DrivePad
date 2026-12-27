@@ -393,11 +393,12 @@ public sealed class Win32SendInputBackend : IControllerBackend
                     }
                 }
 
-                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look
-                if (emitMouse && mapping.RightStickMouseLookEnabled)
+                // Right Stick -> Smooth Sub-Pixel Precision Mouse Look & Laptop Touchpad
+                bool touchpadActive = state.Flags.HasFlag(PacketFlags.TouchpadActive);
+                if (emitMouse && (touchpadActive || mapping.RightStickMouseLookEnabled))
                 {
-                    float dz = Math.Clamp(mapping.RightStickDeadZone, 0f, 0.30f);
-                    float sens = Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
+                    float dz = touchpadActive ? Math.Min(mapping.RightStickDeadZone, 0.008f) : Math.Clamp(mapping.RightStickDeadZone, 0f, 0.30f);
+                    float sens = touchpadActive ? Math.Max(mapping.RightStickMouseSensitivity, 15.0f) : Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
                     _mouseLookAccumX += ComputePrecisionMouseDelta(state.RightStickX, dz, sens);
                     _mouseLookAccumY += ComputePrecisionMouseDelta(state.RightStickY, dz, sens);
 
@@ -410,7 +411,7 @@ public sealed class Win32SendInputBackend : IControllerBackend
                 }
 
                 // Triggers -> Right/Left Mouse Clicks
-                if (mapping.TriggersAsMouseClicks)
+                if (touchpadActive || mapping.TriggersAsMouseClicks)
                 {
                     wantRightMouse = state.LeftTrigger > 0.35f;
                     wantLeftMouse = state.RightTrigger > 0.35f;

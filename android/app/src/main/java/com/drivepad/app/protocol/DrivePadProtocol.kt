@@ -18,6 +18,7 @@ object DrivePadProtocolConstants {
     const val FLAG_STEERING_ACTIVE: Int = 1 shl 1
     const val FLAG_GYRO_ACTIVE: Int = 1 shl 2
     const val FLAG_HEARTBEAT: Int = 1 shl 3
+    const val FLAG_TOUCHPAD_ACTIVE: Int = 1 shl 4
 }
 
 enum class DrivePadButton(val bitIndex: Int, val displayName: String) {

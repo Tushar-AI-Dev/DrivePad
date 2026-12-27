@@ -133,5 +133,22 @@ class DrivePadCoreUnitTest {
 
         val touchpad = PresetFactory.createPresetLayout(ControllerPresetId.TOUCHPAD)
         assertTrue(touchpad.controls.any { it.id == "tp_pad" })
+        assertTrue(touchpad.controls.any { it.id == "tp_left_click" && it.axisY == DrivePadAxis.RIGHT_TRIGGER })
+        assertTrue(touchpad.controls.any { it.id == "tp_right_click" && it.axisY == DrivePadAxis.LEFT_TRIGGER })
+
+        val touchPacket = DrivePadPacketCodec().encodeCopy(
+            DrivePadInputState(
+                flags = DrivePadProtocolConstants.FLAG_TOUCHPAD_ACTIVE,
+                sessionId = 99L,
+                sequence = 7L,
+                rightStickX = 0.25f,
+                rightStickY = -0.15f,
+                rightTrigger = 1.0f
+            )
+        )
+        val decodedTouch = DrivePadPacketCodec.decode(touchPacket)
+        assertTrue((decodedTouch.flags and DrivePadProtocolConstants.FLAG_TOUCHPAD_ACTIVE) != 0)
+        assertEquals(0.25f, decodedTouch.rightStickX, 0.001f)
+        assertEquals(1.0f, decodedTouch.rightTrigger, 0.001f)
     }
 }

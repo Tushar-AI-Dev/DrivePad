@@ -284,5 +284,15 @@ public sealed class DrivePadTests
         Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Steering && r.TargetHidAxis == HidTargetAxis.X);
         Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Accelerator && r.TargetHidAxis == HidTargetAxis.Rz);
         Assert.Contains(forza.AxisRules, r => r.Source == DrivePadAxis.Brake && r.TargetHidAxis == HidTargetAxis.Z);
+
+        byte[] touchEncoded = DrivePadPacketCodec.Encode(new DrivePadInputPacket(
+            Flags: PacketFlags.TouchpadActive,
+            Sequence: 7,
+            RightStickX: 0.35f,
+            RightStickY: -0.20f,
+            RightTrigger: 1.0f));
+        DrivePadInputPacket touchDecoded = DrivePadPacketCodec.Decode(touchEncoded);
+        Assert.True(touchDecoded.Flags.HasFlag(PacketFlags.TouchpadActive));
+        Assert.Equal(1.0f, touchDecoded.RightTrigger, 3);
     }
 }

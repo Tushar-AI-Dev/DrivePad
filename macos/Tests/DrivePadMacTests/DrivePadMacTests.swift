@@ -157,5 +157,11 @@ final class DrivePadMacTests: XCTestCase {
         XCTAssertTrue(ControllerMappingProfile.touchpadMouse.cgEventTriggersAsMouseClicks)
         XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .steering && $0.targetHidAxis == .x }))
         XCTAssertTrue(forza.axisRules.contains(where: { $0.source == .accelerator && $0.targetHidAxis == .rz }))
+
+        let touchEncoded = DrivePadPacketCodec.encode(
+            DrivePadInputPacket(flags: [.touchpadActive], sequence: 5, rightStickX: 0.3, rightStickY: -0.2, rightTrigger: 1.0)
+        )
+        let touchDecoded = try? DrivePadPacketCodec.decode(touchEncoded)
+        XCTAssertEqual(touchDecoded?.flags.contains(.touchpadActive), true)
     }
 }

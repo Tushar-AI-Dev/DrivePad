@@ -39,6 +39,8 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         var emittedMouseSteerPixels: Int = 0
         var mouseLookAccumX: Float = 0
         var mouseLookAccumY: Float = 0
+        var lastLeftClickAt: ContinuousClock.Instant? = nil
+        var leftClickCount: Int64 = 1
     }
 
     public init() {}
@@ -153,10 +155,13 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
             mouseDeltaX: Int,
             mouseDeltaY: Int,
             leftMouseChange: Bool?,
-            rightMouseChange: Bool?
+            rightMouseChange: Bool?,
+            dragLeft: Bool,
+            dragRight: Bool,
+            leftClickState: Int64
         ) in
             guard s.status.isReady else {
-                return (false, [], [], 0, 0, nil, nil)
+                return (false, [], [], 0, 0, nil, nil, false, false, 1)
             }
 
             if advancePwm {
@@ -238,8 +243,10 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                 }
 
                 // Right Stick -> Smooth Sub-Pixel Precision Mouse Look & Laptop Touchpad
-                if emitMouse && mapping.cgEventRightStickMouseLookEnabled {
-                    let mouseSens = max(2.0, min(25.0, mapping.cgEventRightStickMouseSensitivity))
+                let touchpadActive = state.flags.contains(.touchpadActive)
+                if emitMouse && (touchpadActive || mapping.cgEventRightStickMouseLookEnabled) {
+                    let baseSens = touchpadActive ? max(14.0, mapping.cgEventRightStickMouseSensitivity) : mapping.cgEventRightStickMouseSensitivity
+                    let mouseSens = max(2.0, min(25.0, baseSens))
                     s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.008, maxPixelsPerTick: mouseSens)
                     s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.008, maxPixelsPerTick: mouseSens)
                     let moveX = Int(s.mouseLookAccumX.rounded(.towardZero))
@@ -251,7 +258,7 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                 }
 
                 // Triggers -> Right/Left Mouse Clicks
-                if mapping.cgEventTriggersAsMouseClicks {
+                if touchpadActive || mapping.cgEventTriggersAsMouseClicks {
                     wantRightMouse = state.leftTrigger > 0.35
                     wantLeftMouse = state.rightTrigger > 0.35
                 }
@@ -273,6 +280,15 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
             if wantLeftMouse != s.leftMouseDown {
                 s.leftMouseDown = wantLeftMouse
                 leftChange = wantLeftMouse
+                if wantLeftMouse {
+                    let now = ContinuousClock.Instant.now
+                    if let prev = s.lastLeftClickAt, prev.duration(to: now) < .milliseconds(450) {
+                        s.leftClickCount = min(3, s.leftClickCount + 1)
+                    } else {
+                        s.leftClickCount = 1
+                    }
+                    s.lastLeftClickAt = now
+                }
             }
 
             var rightChange: Bool? = nil
@@ -281,7 +297,7 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
                 rightChange = wantRightMouse
             }
 
-            return (true, toPress, toRelease, dxInt, dyInt, leftChange, rightChange)
+            return (true, toPress, toRelease, dxInt, dyInt, leftChange, rightChange, s.leftMouseDown, s.rightMouseDown, s.leftClickCount)
         }
 
         guard actions.isReady else { return }
@@ -293,13 +309,18 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
             postKeyEvent(keyCode: keyCode, keyDown: true)
         }
         if let leftDown = actions.leftMouseChange {
-            postMouseButton(.left, down: leftDown)
+            postMouseButton(.left, down: leftDown, clickState: actions.leftClickState)
         }
         if let rightDown = actions.rightMouseChange {
-            postMouseButton(.right, down: rightDown)
+            postMouseButton(.right, down: rightDown, clickState: 1)
         }
         if actions.mouseDeltaX != 0 || actions.mouseDeltaY != 0 {
-            postRelativeMouseMove(dx: actions.mouseDeltaX, dy: actions.mouseDeltaY)
+            postRelativeMouseMove(
+                dx: actions.mouseDeltaX,
+                dy: actions.mouseDeltaY,
+                dragLeft: actions.dragLeft,
+                dragRight: actions.dragRight
+            )
         }
     }
 
@@ -336,7 +357,7 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         event.post(tap: .cghidEventTap)
     }
 
-    private func postMouseButton(_ button: CGMouseButton, down: Bool) {
+    private func postMouseButton(_ button: CGMouseButton, down: Bool, clickState: Int64 = 1) {
         let pos = CGEvent(source: nil)?.location ?? .zero
         let type: CGEventType = switch (button, down) {
         case (.left, true): .leftMouseDown
@@ -348,20 +369,46 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
         guard let event = CGEvent(mouseEventSource: eventSource, mouseType: type, mouseCursorPosition: pos, mouseButton: button) else {
             return
         }
+        event.setIntegerValueField(.mouseEventClickState, value: clickState)
         event.post(tap: .cghidEventTap)
     }
 
-    private func postRelativeMouseMove(dx: Int, dy: Int) {
-        let bounds = CGDisplayBounds(CGMainDisplayID())
-        let currentPos = CGEvent(source: nil)?.location ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        let clampedX = max(bounds.minX + 2, min(bounds.maxX - 2, currentPos.x + Double(dx)))
-        let clampedY = max(bounds.minY + 2, min(bounds.maxY - 2, currentPos.y + Double(dy)))
-        let nextPos = CGPoint(x: clampedX, y: clampedY)
+    private func postRelativeMouseMove(dx: Int, dy: Int, dragLeft: Bool = false, dragRight: Bool = false) {
+        let currentPos = CGEvent(source: nil)?.location ?? CGPoint(x: 400, y: 400)
+        var targetPos = CGPoint(x: currentPos.x + Double(dx), y: currentPos.y + Double(dy))
+
+        // Support single- and multi-display setups: clamp against the display containing the cursor
+        var displayCount: UInt32 = 0
+        var activeDisplay = CGMainDisplayID()
+        if CGGetDisplaysWithPoint(targetPos, 1, &activeDisplay, &displayCount) != .success || displayCount == 0 {
+            if CGGetDisplaysWithPoint(currentPos, 1, &activeDisplay, &displayCount) != .success || displayCount == 0 {
+                activeDisplay = CGMainDisplayID()
+            }
+            let bounds = CGDisplayBounds(activeDisplay)
+            targetPos = CGPoint(
+                x: max(bounds.minX + 1, min(bounds.maxX - 1, targetPos.x)),
+                y: max(bounds.minY + 1, min(bounds.maxY - 1, targetPos.y))
+            )
+        }
+
+        let mouseType: CGEventType
+        let mouseButton: CGMouseButton
+        if dragLeft {
+            mouseType = .leftMouseDragged
+            mouseButton = .left
+        } else if dragRight {
+            mouseType = .rightMouseDragged
+            mouseButton = .right
+        } else {
+            mouseType = .mouseMoved
+            mouseButton = .left
+        }
+
         guard let event = CGEvent(
             mouseEventSource: eventSource,
-            mouseType: .mouseMoved,
-            mouseCursorPosition: nextPos,
-            mouseButton: .left
+            mouseType: mouseType,
+            mouseCursorPosition: targetPos,
+            mouseButton: mouseButton
         ) else {
             return
         }

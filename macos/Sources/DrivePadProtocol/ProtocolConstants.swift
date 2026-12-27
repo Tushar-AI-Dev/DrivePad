@@ -21,6 +21,7 @@ public struct PacketFlags: OptionSet, Sendable, Hashable {
     public static let steeringActive = PacketFlags(rawValue: 1 << 1)
     public static let gyroActive     = PacketFlags(rawValue: 1 << 2)
     public static let heartbeat      = PacketFlags(rawValue: 1 << 3)
+    public static let touchpadActive = PacketFlags(rawValue: 1 << 4)
 }
 
 /// Logical digital button identifiers matching bit indices 0..31 in the 48-byte packet.
