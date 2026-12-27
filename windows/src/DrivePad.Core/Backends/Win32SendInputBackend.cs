@@ -455,7 +455,7 @@ public sealed class Win32SendInputBackend : IControllerBackend
         }
     }
 
-    private static float ComputePrecisionMouseDelta(float axis, float deadZone, float maxPixelsPerTick)
+    internal static float ComputePrecisionMouseDelta(float axis, float deadZone, float maxPixelsPerTick)
     {
         float mag = MathF.Abs(axis);
         if (mag <= deadZone) return 0f;

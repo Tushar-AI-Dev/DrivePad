@@ -70,6 +70,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
     public var cgEventMouseSteeringSensitivity: Float
     public var cgEventMouseHalfLockPixels: Int
     public var cgEventRightStickMouseLookEnabled: Bool
+    public var cgEventRightStickMouseSensitivity: Float
     public var cgEventTriggersAsMouseClicks: Bool
     public var cgEventAnalogPwmSteering: Bool
 
@@ -87,6 +88,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         cgEventMouseSteeringSensitivity: Float = 10.0,
         cgEventMouseHalfLockPixels: Int = 180,
         cgEventRightStickMouseLookEnabled: Bool = true,
+        cgEventRightStickMouseSensitivity: Float = 10.0,
         cgEventTriggersAsMouseClicks: Bool = true,
         cgEventAnalogPwmSteering: Bool = false
     ) {
@@ -103,6 +105,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         self.cgEventMouseSteeringSensitivity = cgEventMouseSteeringSensitivity
         self.cgEventMouseHalfLockPixels = cgEventMouseHalfLockPixels
         self.cgEventRightStickMouseLookEnabled = cgEventRightStickMouseLookEnabled
+        self.cgEventRightStickMouseSensitivity = cgEventRightStickMouseSensitivity
         self.cgEventTriggersAsMouseClicks = cgEventTriggersAsMouseClicks
         self.cgEventAnalogPwmSteering = cgEventAnalogPwmSteering
     }
@@ -111,7 +114,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         case id, name, description, axisRules, buttonRules
         case cgEventSteerLeftKeyCode, cgEventSteerRightKeyCode, cgEventThrottleKeyCode, cgEventBrakeKeyCode
         case cgEventMouseSteeringEnabled, cgEventMouseSteeringSensitivity, cgEventMouseHalfLockPixels
-        case cgEventRightStickMouseLookEnabled, cgEventTriggersAsMouseClicks, cgEventAnalogPwmSteering
+        case cgEventRightStickMouseLookEnabled, cgEventRightStickMouseSensitivity, cgEventTriggersAsMouseClicks, cgEventAnalogPwmSteering
     }
 
     public init(from decoder: Decoder) throws {
@@ -129,6 +132,7 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         cgEventMouseSteeringSensitivity = try c.decodeIfPresent(Float.self, forKey: .cgEventMouseSteeringSensitivity) ?? 10.0
         cgEventMouseHalfLockPixels = try c.decodeIfPresent(Int.self, forKey: .cgEventMouseHalfLockPixels) ?? 180
         cgEventRightStickMouseLookEnabled = try c.decodeIfPresent(Bool.self, forKey: .cgEventRightStickMouseLookEnabled) ?? true
+        cgEventRightStickMouseSensitivity = try c.decodeIfPresent(Float.self, forKey: .cgEventRightStickMouseSensitivity) ?? 10.0
         cgEventTriggersAsMouseClicks = try c.decodeIfPresent(Bool.self, forKey: .cgEventTriggersAsMouseClicks) ?? true
         cgEventAnalogPwmSteering = try c.decodeIfPresent(Bool.self, forKey: .cgEventAnalogPwmSteering) ?? false
     }
@@ -233,6 +237,23 @@ public struct ControllerMappingProfile: Identifiable, Codable, Sendable, Equatab
         ],
         cgEventTriggersAsMouseClicks: false,
         cgEventAnalogPwmSteering: true
+    )
+
+    public static let touchpadMouse = ControllerMappingProfile(
+        id: "touchpad_mouse",
+        name: "Laptop Touchpad & Mouse",
+        description: "Controls macOS cursor directly from DrivePad Touchpad with tap/right-click & navigation keys.",
+        axisRules: [
+            AxisMappingRule(source: .rightStickX, targetHidAxis: .rx, deadZone: 0.008, sensitivity: 1.0),
+            AxisMappingRule(source: .rightStickY, targetHidAxis: .ry, deadZone: 0.008, sensitivity: 1.0),
+            AxisMappingRule(source: .leftTrigger, targetHidAxis: .z),
+            AxisMappingRule(source: .rightTrigger, targetHidAxis: .rz)
+        ],
+        buttonRules: ets2Default.buttonRules,
+        cgEventRightStickMouseLookEnabled: true,
+        cgEventRightStickMouseSensitivity: 14.0,
+        cgEventTriggersAsMouseClicks: true,
+        cgEventAnalogPwmSteering: false
     )
 
     public static let standardGamepad = ControllerMappingProfile(

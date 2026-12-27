@@ -27,6 +27,10 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
     private ViGEmClient? _client;
     private IXbox360Controller? _controller;
     private readonly HashSet<ushort> _heldExtraKeys = new();
+    private float _mouseAccumX;
+    private float _mouseAccumY;
+    private bool _desktopLeftMouseDown;
+    private bool _desktopRightMouseDown;
 
     public static bool IsDriverAvailable()
     {
@@ -82,18 +86,31 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
     public Task DisconnectAsync()
     {
         List<ushort> keysToRelease;
+        bool relLeft;
+        bool relRight;
         lock (_gate)
         {
             keysToRelease = _heldExtraKeys.ToList();
             _heldExtraKeys.Clear();
+            relLeft = _desktopLeftMouseDown;
+            relRight = _desktopRightMouseDown;
+            _desktopLeftMouseDown = false;
+            _desktopRightMouseDown = false;
+            _mouseAccumX = 0f;
+            _mouseAccumY = 0f;
             ResetToNeutralLocked();
             CleanupHandles();
             _status = new BackendStatus.Disconnected();
         }
 
-        if (OperatingSystem.IsWindows() && keysToRelease.Count > 0)
+        if (OperatingSystem.IsWindows())
         {
-            Win32SendInputNative.SendKeys(keysToRelease, Array.Empty<ushort>());
+            if (keysToRelease.Count > 0)
+            {
+                Win32SendInputNative.SendKeys(keysToRelease, Array.Empty<ushort>());
+            }
+            if (relLeft) Win32SendInputNative.SendMouseButton(isLeft: true, down: false);
+            if (relRight) Win32SendInputNative.SendMouseButton(isLeft: false, down: false);
         }
         return Task.CompletedTask;
     }
@@ -102,6 +119,10 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
     {
         List<ushort>? keysToPress = null;
         List<ushort>? keysToRelease = null;
+        int mouseDx = 0;
+        int mouseDy = 0;
+        bool? leftMouseChange = null;
+        bool? rightMouseChange = null;
 
         lock (_gate)
         {
@@ -113,17 +134,56 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
             if (state.IsNeutralized)
             {
                 ResetToNeutralLocked();
+                _mouseAccumX = 0f;
+                _mouseAccumY = 0f;
                 if (_heldExtraKeys.Count > 0)
                 {
                     keysToRelease = _heldExtraKeys.ToList();
                     _heldExtraKeys.Clear();
                 }
+                if (_desktopLeftMouseDown) { _desktopLeftMouseDown = false; leftMouseChange = false; }
+                if (_desktopRightMouseDown) { _desktopRightMouseDown = false; rightMouseChange = false; }
             }
             else
             {
                 ApplyAxes(_controller, state, mapping);
                 ApplyButtons(_controller, state, mapping);
                 _controller.SubmitReport();
+
+                if (mapping.DesktopMouseMode && mapping.RightStickMouseLookEnabled)
+                {
+                    float dz = Math.Clamp(mapping.RightStickDeadZone, 0f, 0.25f);
+                    float sens = Math.Clamp(mapping.RightStickMouseSensitivity, 1.0f, 25.0f);
+                    _mouseAccumX += Win32SendInputBackend.ComputePrecisionMouseDelta(state.RightStickX, dz, sens);
+                    _mouseAccumY += Win32SendInputBackend.ComputePrecisionMouseDelta(state.RightStickY, dz, sens);
+                    mouseDx = (int)MathF.Truncate(_mouseAccumX);
+                    mouseDy = (int)MathF.Truncate(_mouseAccumY);
+                    _mouseAccumX -= mouseDx;
+                    _mouseAccumY -= mouseDy;
+
+                    if (mapping.TriggersAsMouseClicks)
+                    {
+                        bool wantLeft = state.RightTrigger > 0.35f;
+                        bool wantRight = state.LeftTrigger > 0.35f;
+                        if (wantLeft != _desktopLeftMouseDown)
+                        {
+                            _desktopLeftMouseDown = wantLeft;
+                            leftMouseChange = wantLeft;
+                        }
+                        if (wantRight != _desktopRightMouseDown)
+                        {
+                            _desktopRightMouseDown = wantRight;
+                            rightMouseChange = wantRight;
+                        }
+                    }
+                }
+                else
+                {
+                    _mouseAccumX = 0f;
+                    _mouseAccumY = 0f;
+                    if (_desktopLeftMouseDown) { _desktopLeftMouseDown = false; leftMouseChange = false; }
+                    if (_desktopRightMouseDown) { _desktopRightMouseDown = false; rightMouseChange = false; }
+                }
 
                 if (mapping.ForwardExtraButtonsAsKeyboard)
                 {
@@ -151,12 +211,17 @@ public sealed class ViGEmXbox360Backend : IControllerBackend
             }
         }
 
-        if (OperatingSystem.IsWindows() &&
-            ((keysToPress is { Count: > 0 }) || (keysToRelease is { Count: > 0 })))
+        if (OperatingSystem.IsWindows())
         {
-            Win32SendInputNative.SendKeys(
-                keysToRelease ?? (IReadOnlyList<ushort>)Array.Empty<ushort>(),
-                keysToPress ?? (IReadOnlyList<ushort>)Array.Empty<ushort>());
+            if ((keysToPress is { Count: > 0 }) || (keysToRelease is { Count: > 0 }))
+            {
+                Win32SendInputNative.SendKeys(
+                    keysToRelease ?? (IReadOnlyList<ushort>)Array.Empty<ushort>(),
+                    keysToPress ?? (IReadOnlyList<ushort>)Array.Empty<ushort>());
+            }
+            if (leftMouseChange.HasValue) Win32SendInputNative.SendMouseButton(isLeft: true, down: leftMouseChange.Value);
+            if (rightMouseChange.HasValue) Win32SendInputNative.SendMouseButton(isLeft: false, down: rightMouseChange.Value);
+            if (mouseDx != 0 || mouseDy != 0) Win32SendInputNative.SendRelativeMouseMove(mouseDx, mouseDy);
         }
     }
 

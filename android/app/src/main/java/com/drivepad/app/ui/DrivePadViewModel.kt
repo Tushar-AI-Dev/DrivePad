@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DrivePadViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DrivePadRepository(application)
@@ -99,6 +101,7 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
 
     @Volatile
     private var activeInputFlags: Int = 0
+    private val layoutSaveMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -215,9 +218,11 @@ class DrivePadViewModel(application: Application) : AndroidViewModel(application
 
     fun saveLayout(layout: ControllerLayout) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.saveLayout(layout)
-            if (layout.id == activeLayoutId.value) {
-                networkClient.sendLayoutSync(layout)
+            layoutSaveMutex.withLock {
+                repository.saveLayout(layout)
+                if (layout.id == activeLayoutId.value) {
+                    networkClient.sendLayoutSync(layout)
+                }
             }
         }
     }

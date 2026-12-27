@@ -98,6 +98,14 @@ struct ControllerMappingView: View {
                                 .frame(width: 180)
                         }
                         Toggle("Map Right Stick to Mouse Look", isOn: rightStickMouseBinding)
+                        HStack(spacing: 12) {
+                            Text("Mouse / Touchpad Speed: \(String(format: "%.1f", activeProfile.cgEventRightStickMouseSensitivity))")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(DrivePadTheme.textSecondary)
+                                .frame(width: 210, alignment: .leading)
+                            Slider(value: rightStickMouseSensBinding, in: 2.0...22.0, step: 0.5)
+                                .frame(width: 180)
+                        }
                         Toggle("Map LT / RT Triggers to Right / Left Mouse Clicks", isOn: triggersMouseClickBinding)
                     }
                 }
@@ -215,6 +223,17 @@ struct ControllerMappingView: View {
             set: { newVal in
                 var updated = activeProfile
                 updated.cgEventRightStickMouseLookEnabled = newVal
+                coordinator.updateMappingProfile(updated)
+            }
+        )
+    }
+
+    private var rightStickMouseSensBinding: Binding<Double> {
+        Binding(
+            get: { Double(activeProfile.cgEventRightStickMouseSensitivity) },
+            set: { newVal in
+                var updated = activeProfile
+                updated.cgEventRightStickMouseSensitivity = Float(newVal)
                 coordinator.updateMappingProfile(updated)
             }
         )

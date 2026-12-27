@@ -126,7 +126,8 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         {
             ControllerMappingProfile.CreateEts2Default(),
             ControllerMappingProfile.CreateForzaRacing(),
-            ControllerMappingProfile.CreateStandardGamepad()
+            ControllerMappingProfile.CreateStandardGamepad(),
+            ControllerMappingProfile.CreateTouchpadMouse()
         };
         var loadedProfiles = LoadJson<List<ControllerMappingProfile>>(Path.Combine(_configDirectory, "mappings.json"));
         List<ControllerMappingProfile> mergedProfiles;
@@ -134,16 +135,29 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         {
             mergedProfiles = loadedProfiles;
             var existingIds = new HashSet<string>(mergedProfiles.Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
-            bool addedAny = false;
+            bool modified = false;
+            foreach (ControllerMappingProfile p in mergedProfiles)
+            {
+                if (p.RightStickDeadZone >= 0.05f)
+                {
+                    p.RightStickDeadZone = 0.012f;
+                    modified = true;
+                }
+                if (p.Id == "forza_default" && !p.ForwardExtraButtonsAsKeyboard)
+                {
+                    p.ForwardExtraButtonsAsKeyboard = true;
+                    modified = true;
+                }
+            }
             foreach (ControllerMappingProfile def in defaults)
             {
                 if (!existingIds.Contains(def.Id))
                 {
                     mergedProfiles.Add(def);
-                    addedAny = true;
+                    modified = true;
                 }
             }
-            if (addedAny)
+            if (modified)
             {
                 SaveJson(mergedProfiles, Path.Combine(_configDirectory, "mappings.json"));
             }
@@ -518,8 +532,9 @@ public sealed class CompanionCoordinator : INotifyPropertyChanged, IDisposable
         return presetId.ToLowerInvariant() switch
         {
             "forza" => "forza_default",
+            "touchpad" => "touchpad_mouse",
             "ets2" or "ets2_steering" or "racing" => "ets2_default",
-            "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" or "touchpad" => "standard_gamepad",
+            "xbox" or "playstation" or "generic" or "generic_gamepad" or "fps" or "platformer" or "minimal" => "standard_gamepad",
             _ => null
         };
     }

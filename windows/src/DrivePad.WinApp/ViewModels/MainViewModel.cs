@@ -722,6 +722,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         set { Coordinator.ActiveMappingProfile.ForwardExtraButtonsAsKeyboard = value; Coordinator.UpdateMappingProfile(Coordinator.ActiveMappingProfile); NotifyMappingChanged(); }
     }
 
+    public bool DesktopMouseMode
+    {
+        get => Coordinator.ActiveMappingProfile.DesktopMouseMode;
+        set { Coordinator.ActiveMappingProfile.DesktopMouseMode = value; Coordinator.UpdateMappingProfile(Coordinator.ActiveMappingProfile); NotifyMappingChanged(); }
+    }
+
     // Network Settings properties
     public ushort UdpPortSetting
     {
@@ -997,6 +1003,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RightStickMouseSensLabel));
         OnPropertyChanged(nameof(TriggersAsMouseClicks));
         OnPropertyChanged(nameof(ForwardExtraButtonsAsKeyboard));
+        OnPropertyChanged(nameof(DesktopMouseMode));
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

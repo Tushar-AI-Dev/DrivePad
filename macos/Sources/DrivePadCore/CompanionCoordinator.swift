@@ -48,7 +48,7 @@ public final class CompanionCoordinator: ObservableObject {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         self.settings = Self.loadJSON(from: dir.appendingPathComponent("settings.json")) ?? CompanionServerSettings()
-        let defaults: [ControllerMappingProfile] = [.ets2Default, .forzaDefault, .standardGamepad]
+        let defaults: [ControllerMappingProfile] = [.ets2Default, .forzaDefault, .standardGamepad, .touchpadMouse]
         if let loaded = Self.loadJSON(from: dir.appendingPathComponent("mappings.json")) as [ControllerMappingProfile]?, !loaded.isEmpty {
             var merged = loaded
             let existingIds = Set(merged.map(\.id))
@@ -398,7 +398,9 @@ public final class CompanionCoordinator: ObservableObject {
             return "forza_default"
         case "ets2", "ets2_steering", "racing":
             return "ets2_default"
-        case "xbox", "playstation", "generic", "generic_gamepad", "fps", "platformer", "minimal", "touchpad":
+        case "touchpad":
+            return "touchpad_mouse"
+        case "xbox", "playstation", "generic", "generic_gamepad", "fps", "platformer", "minimal":
             return "standard_gamepad"
         default:
             return nil

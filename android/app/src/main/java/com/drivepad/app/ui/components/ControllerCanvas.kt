@@ -717,6 +717,34 @@ private fun DPadControl(
     }
 }
 
+private class TouchpadDeltaBuffer {
+    private var pendingX = 0f
+    private var pendingY = 0f
+
+    @Synchronized
+    fun add(dxDp: Float, dyDp: Float) {
+        pendingX = (pendingX + dxDp).coerceIn(-100f, 100f)
+        pendingY = (pendingY + dyDp).coerceIn(-100f, 100f)
+    }
+
+    @Synchronized
+    fun drainStep(): Pair<Float, Float> {
+        val sx = pendingX * 0.72f
+        val sy = pendingY * 0.72f
+        pendingX -= sx
+        pendingY -= sy
+        if (abs(pendingX) < 0.02f) pendingX = 0f
+        if (abs(pendingY) < 0.02f) pendingY = 0f
+        return sx to sy
+    }
+
+    @Synchronized
+    fun clear() {
+        pendingX = 0f
+        pendingY = 0f
+    }
+}
+
 @Composable
 private fun TouchAreaControl(
     control: ControlElement,
@@ -731,9 +759,9 @@ private fun TouchAreaControl(
     var downTimeMs by remember { mutableStateOf(0L) }
     var totalTravelDp by remember { mutableFloatStateOf(0f) }
     var maxPointerCount by remember { mutableIntStateOf(0) }
-    var pendingDpX by remember { mutableFloatStateOf(0f) }
-    var pendingDpY by remember { mutableFloatStateOf(0f) }
-    var tapClickAxis by remember { mutableStateOf<DrivePadAxis?>(null) }
+    val deltaBuffer = remember(control.id) { TouchpadDeltaBuffer() }
+    var tapTriggerSeq by remember { mutableIntStateOf(0) }
+    var tapTriggerAxis by remember { mutableStateOf<DrivePadAxis?>(null) }
     val curSens = androidx.compose.runtime.rememberUpdatedState(touchpadSensitivity)
     val density = LocalDensity.current.density.coerceAtLeast(1f)
 
@@ -743,15 +771,15 @@ private fun TouchAreaControl(
     val axisX = control.axisX ?: DrivePadAxis.RIGHT_STICK_X
     val axisY = control.axisY ?: DrivePadAxis.RIGHT_STICK_Y
 
-    // Emit crisp laptop-style tap click (1-finger = Left Click / RT, 2-finger = Right Click / LT)
-    LaunchedEffect(tapClickAxis) {
-        val clickAxis = tapClickAxis ?: return@LaunchedEffect
+    // Emit crisp laptop-style tap click on every tap sequence (1-finger = Left Click / RT, 2-finger = Right Click / LT)
+    LaunchedEffect(tapTriggerSeq) {
+        val clickAxis = tapTriggerAxis ?: return@LaunchedEffect
+        if (tapTriggerSeq <= 0) return@LaunchedEffect
         accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 1.0f))
         onInputChanged()
-        delay(55L)
+        delay(60L)
         accumulator.setControlAxes("${control.id}_tap", mapOf(clickAxis to 0.0f))
         onInputChanged()
-        tapClickAxis = null
     }
 
     // Drain accumulated dp movement at 120 Hz so micro-glides never get dropped or deadzoned
@@ -761,19 +789,14 @@ private fun TouchAreaControl(
         while (true) {
             delay(8L)
             val sens = curSens.value.coerceIn(0.4f, 3.0f)
-            val drainX = pendingDpX * 0.72f
-            val drainY = pendingDpY * 0.72f
-            pendingDpX -= drainX
-            pendingDpY -= drainY
-            if (abs(pendingDpX) < 0.02f) pendingDpX = 0f
-            if (abs(pendingDpY) < 0.02f) pendingDpY = 0f
+            val (drainX, drainY) = deltaBuffer.drainStep()
 
             fun mapDpStepToAxis(dpStep: Float): Float {
                 val mag = abs(dpStep)
-                if (mag < 0.03f) return 0f
-                // Laptop trackpad curve: non-vanishing low-speed precision + smooth acceleration
-                val scaled = (0.048f * mag + 0.0045f * mag * mag) * sens
-                return (scaled.coerceIn(0.02f, 1.0f)) * kotlin.math.sign(dpStep)
+                if (mag < 0.04f) return 0f
+                // Laptop trackpad curve: clean low-speed cursor precision + smooth acceleration
+                val scaled = (0.14f * mag + 0.012f * mag * mag) * sens
+                return (scaled.coerceIn(0.08f, 1.0f)) * kotlin.math.sign(dpStep)
             }
 
             val outX = mapDpStepToAxis(drainX)
@@ -822,17 +845,17 @@ private fun TouchAreaControl(
                                 if (tracked == null || !tracked.pressed) {
                                     val elapsed = System.currentTimeMillis() - downTimeMs
                                     if (elapsed < 240L && totalTravelDp < 12f) {
-                                        tapClickAxis = if (maxPointerCount >= 2) {
+                                        tapTriggerAxis = if (maxPointerCount >= 2) {
                                             DrivePadAxis.LEFT_TRIGGER
                                         } else {
                                             DrivePadAxis.RIGHT_TRIGGER
                                         }
+                                        tapTriggerSeq++
                                     }
                                     activePointerId = null
                                     active = false
                                     maxPointerCount = 0
-                                    pendingDpX = 0f
-                                    pendingDpY = 0f
+                                    deltaBuffer.clear()
                                     accumulator.setControlAxes(control.id, mapOf(axisX to 0f, axisY to 0f))
                                     onInputChanged()
                                 } else {
@@ -840,9 +863,7 @@ private fun TouchAreaControl(
                                     val dyDp = (tracked.position.y - lastPos.y) / density
                                     lastPos = tracked.position
                                     totalTravelDp += kotlin.math.hypot(dxDp.toDouble(), dyDp.toDouble()).toFloat()
-                                    // Single-finger drag moves cursor; 2-finger slide also moves cleanly
-                                    pendingDpX = (pendingDpX + dxDp).coerceIn(-80f, 80f)
-                                    pendingDpY = (pendingDpY + dyDp).coerceIn(-80f, 80f)
+                                    deltaBuffer.add(dxDp, dyDp)
                                     tracked.consume()
                                 }
                             }

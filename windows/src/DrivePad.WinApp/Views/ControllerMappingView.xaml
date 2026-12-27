@@ -91,6 +91,9 @@
                     <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
                               Content="Map LT / RT Triggers to Right / Left Mouse Clicks"
                               IsChecked="{Binding TriggersAsMouseClicks}" />
+                    <CheckBox Style="{StaticResource DarkCheckBoxStyle}"
+                              Content="Desktop Mouse Mode (drive Windows cursor &amp; clicks from Touchpad / Right Stick even with ViGEmBus active)"
+                              IsChecked="{Binding DesktopMouseMode}" />
                 </StackPanel>
             </Border>
 

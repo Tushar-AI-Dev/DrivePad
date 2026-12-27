@@ -239,8 +239,9 @@ public final class CGEventBridgeBackend: ControllerBackend, @unchecked Sendable 
 
                 // Right Stick -> Smooth Sub-Pixel Precision Mouse Look & Laptop Touchpad
                 if emitMouse && mapping.cgEventRightStickMouseLookEnabled {
-                    s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.012, maxPixelsPerTick: 10.0)
-                    s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.012, maxPixelsPerTick: 10.0)
+                    let mouseSens = max(2.0, min(25.0, mapping.cgEventRightStickMouseSensitivity))
+                    s.mouseLookAccumX += Self.computePrecisionMouseDelta(axis: state.rightStickX, deadZone: 0.008, maxPixelsPerTick: mouseSens)
+                    s.mouseLookAccumY += Self.computePrecisionMouseDelta(axis: state.rightStickY, deadZone: 0.008, maxPixelsPerTick: mouseSens)
                     let moveX = Int(s.mouseLookAccumX.rounded(.towardZero))
                     let moveY = Int(s.mouseLookAccumY.rounded(.towardZero))
                     s.mouseLookAccumX -= Float(moveX)

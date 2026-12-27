@@ -98,9 +98,12 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
     var draftLayout by remember(activeLayout.id) { mutableStateOf(activeLayout) }
     var isCanvasInteracting by remember { mutableStateOf(false) }
     var hasPendingSave by remember { mutableStateOf(false) }
+    var lastLocalMutationMs by remember(activeLayout.id) { mutableStateOf(0L) }
 
     LaunchedEffect(activeLayout) {
-        if (!isCanvasInteracting && !hasPendingSave) {
+        // Only sync from repository if we switched layouts or haven't made recent local edits that could race with DataStore emissions.
+        val recentlyMutatedLocally = System.currentTimeMillis() - lastLocalMutationMs < 1500L
+        if (activeLayout.id != draftLayout.id || (!isCanvasInteracting && !hasPendingSave && !recentlyMutatedLocally)) {
             draftLayout = activeLayout
         }
     }
@@ -132,8 +135,10 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
 
     val selectedControl = draftLayout.controls.firstOrNull { it.id == selectedControlId }
 
-    fun updateDraft(updated: ControllerLayout, immediateSave: Boolean = false) {
+    fun mutateDraft(immediateSave: Boolean = false, transform: (ControllerLayout) -> ControllerLayout) {
+        val updated = transform(draftLayout)
         draftLayout = updated
+        lastLocalMutationMs = System.currentTimeMillis()
         if (immediateSave) {
             hasPendingSave = false
             viewModel.saveLayout(updated)
@@ -142,9 +147,18 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
         }
     }
 
+    fun mutateControl(controlId: String, immediateSave: Boolean = false, transform: (ControlElement) -> ControlElement) {
+        mutateDraft(immediateSave = immediateSave) { current ->
+            current.copy(controls = current.controls.map { if (it.id == controlId) transform(it) else it })
+        }
+    }
+
+    fun updateDraft(updated: ControllerLayout, immediateSave: Boolean = false) {
+        mutateDraft(immediateSave = immediateSave) { updated }
+    }
+
     fun updateControl(control: ControlElement, immediateSave: Boolean = false) {
-        val updatedControls = draftLayout.controls.map { if (it.id == control.id) control else it }
-        updateDraft(draftLayout.copy(controls = updatedControls), immediateSave = immediateSave)
+        mutateControl(control.id, immediateSave = immediateSave) { control }
     }
 
     fun flushPendingSaveNow() {
@@ -191,12 +205,13 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
                             text = { Text(type.displayName) },
                             onClick = {
                                 showAddMenu = false
-                                val created = createDefaultControl(type)
-                                updateDraft(
-                                    draftLayout.copy(controls = draftLayout.controls + created),
-                                    immediateSave = true
-                                )
-                                selectedControlId = created.id
+                                lateinit var createdId: String
+                                mutateDraft(immediateSave = true) { cur ->
+                                    val created = createDefaultControl(type, cur.controls.size)
+                                    createdId = created.id
+                                    cur.copy(controls = cur.controls + created)
+                                }
+                                selectedControlId = createdId
                             }
                         )
                     }
@@ -288,165 +303,180 @@ fun LayoutEditorScreen(viewModel: DrivePadViewModel) {
             }
         }
 
-        // Selected Control Inspector
+        // Selected Control Inspector (keyed by control id so pickers & fields never hold stale state across selections)
         if (selectedControl != null && !isPreviewMode) {
-            SectionCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Inspector: ${selectedControl.type.displayName}",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DrivePadColors.AccentCyan
-                    )
-                    IconButton(onClick = {
-                        val remaining = draftLayout.controls.filterNot { it.id == selectedControl.id }
-                        updateDraft(draftLayout.copy(controls = remaining), immediateSave = true)
-                        selectedControlId = remaining.firstOrNull()?.id
-                    }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete Control", tint = DrivePadColors.AccentRed)
-                    }
-                }
-
-                OutlinedTextField(
-                    value = selectedControl.label,
-                    onValueChange = { updateControl(selectedControl.copy(label = it)) },
-                    label = { Text("Control Label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                EditorSliderWithNudge(
-                    label = "Width (${(selectedControl.width * 100f).roundToInt()}%)",
-                    value = selectedControl.width,
-                    range = 0.05f..0.75f,
-                    step = 0.01f,
-                    onChange = { updateControl(selectedControl.copy(width = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-                EditorSliderWithNudge(
-                    label = "Height (${(selectedControl.height * 100f).roundToInt()}%)",
-                    value = selectedControl.height,
-                    range = 0.06f..0.90f,
-                    step = 0.01f,
-                    onChange = { updateControl(selectedControl.copy(height = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-                EditorSlider(
-                    label = "Rotation (${selectedControl.rotationDegrees.roundToInt()}°)",
-                    value = selectedControl.rotationDegrees,
-                    range = -180f..180f,
-                    onChange = { updateControl(selectedControl.copy(rotationDegrees = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(0f, -90f, 90f, 180f).forEach { deg ->
-                        FilterChip(
-                            selected = abs(selectedControl.rotationDegrees - deg) < 1f,
-                            onClick = { updateControl(selectedControl.copy(rotationDegrees = deg), immediateSave = true) },
-                            label = { Text("${deg.roundToInt()}°", fontSize = 11.sp) }
-                        )
-                    }
-                    OutlinedButton(onClick = {
-                        updateControl(
-                            selectedControl.copy(
-                                width = selectedControl.height.coerceIn(0.05f, 0.75f),
-                                height = selectedControl.width.coerceIn(0.06f, 0.90f),
-                                rotationDegrees = 0f
-                            ),
-                            immediateSave = true
-                        )
-                    }) {
-                        Text("Swap W ↔ H", fontSize = 11.sp)
-                    }
-                }
-                EditorSlider(
-                    label = "Opacity (${(selectedControl.opacity * 100).roundToInt()}%)",
-                    value = selectedControl.opacity,
-                    range = 0.25f..1.0f,
-                    onChange = { updateControl(selectedControl.copy(opacity = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-                EditorSlider(
-                    label = "Corner Radius (${selectedControl.cornerRadiusDp.roundToInt()} dp)",
-                    value = selectedControl.cornerRadiusDp,
-                    range = 0f..64f,
-                    onChange = { updateControl(selectedControl.copy(cornerRadiusDp = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-                EditorSlider(
-                    label = "Grid Spacing (${(draftLayout.gridSpacingNormalized * 100).roundToInt()}%)",
-                    value = draftLayout.gridSpacingNormalized,
-                    range = 0.01f..0.08f,
-                    onChange = { updateDraft(draftLayout.copy(gridSpacingNormalized = it)) },
-                    onFinish = { flushPendingSaveNow() }
-                )
-
-                Text("Accent Color", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    COLOR_SWATCHES.forEach { hex ->
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(hex))
-                                .border(
-                                    width = if (selectedControl.accentColorHex == hex) 2.dp else 1.dp,
-                                    color = if (selectedControl.accentColorHex == hex) Color.White else DrivePadColors.BorderSubtle,
-                                    shape = CircleShape
-                                )
-                                .clickable {
-                                    updateControl(selectedControl.copy(accentColorHex = hex), immediateSave = true)
-                                }
-                        )
-                    }
-                }
-
-                if (selectedControl.type == ControlType.BUTTON) {
-                    Spacer(Modifier.height(10.dp))
-                    ButtonBindingPicker(
-                        selected = selectedControl.primaryButton,
-                        onSelected = { updateControl(selectedControl.copy(primaryButton = it), immediateSave = true) }
-                    )
+            key(selectedControl.id) {
+                val ctrlId = selectedControl.id
+                SectionCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Toggle Switch Mode (Indicators / Lights / Cruise)", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
-                        Switch(
-                            checked = selectedControl.toggleMode,
-                            onCheckedChange = { updateControl(selectedControl.copy(toggleMode = it), immediateSave = true) }
+                        Text(
+                            text = "Inspector: ${selectedControl.type.displayName}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DrivePadColors.AccentCyan
                         )
+                        IconButton(onClick = {
+                            var nextSelected: String? = null
+                            mutateDraft(immediateSave = true) { cur ->
+                                val remaining = cur.controls.filterNot { it.id == ctrlId }
+                                nextSelected = remaining.firstOrNull()?.id
+                                cur.copy(controls = remaining)
+                            }
+                            selectedControlId = nextSelected
+                        }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete Control", tint = DrivePadColors.AccentRed)
+                        }
                     }
-                }
 
-                if (selectedControl.type == ControlType.STEERING_WHEEL) {
-                    Spacer(Modifier.height(10.dp))
-                    SteeringConfigEditor(
-                        control = selectedControl,
-                        onUpdate = { updated, immediate -> updateControl(updated, immediateSave = immediate) },
+                    OutlinedTextField(
+                        value = selectedControl.label,
+                        onValueChange = { newLabel -> mutateControl(ctrlId) { it.copy(label = newLabel) } },
+                        label = { Text("Control Label") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    EditorSliderWithNudge(
+                        label = "Width (${(selectedControl.width * 100f).roundToInt()}%)",
+                        value = selectedControl.width,
+                        range = 0.05f..0.75f,
+                        step = 0.01f,
+                        onChange = { w -> mutateControl(ctrlId) { it.copy(width = w) } },
                         onFinish = { flushPendingSaveNow() }
                     )
-                }
-
-                if (selectedControl.type == ControlType.SLIDER || selectedControl.type == ControlType.TRIGGER) {
-                    Spacer(Modifier.height(8.dp))
-                    AxisBindingPicker(
-                        title = "Output Axis",
-                        selected = selectedControl.axisY ?: selectedControl.axisX,
-                        onSelected = { updateControl(selectedControl.copy(axisY = it), immediateSave = true) }
+                    EditorSliderWithNudge(
+                        label = "Height (${(selectedControl.height * 100f).roundToInt()}%)",
+                        value = selectedControl.height,
+                        range = 0.06f..0.90f,
+                        step = 0.01f,
+                        onChange = { h -> mutateControl(ctrlId) { it.copy(height = h) } },
+                        onFinish = { flushPendingSaveNow() }
                     )
+                    EditorSlider(
+                        label = "Rotation (${selectedControl.rotationDegrees.roundToInt()}°)",
+                        value = selectedControl.rotationDegrees,
+                        range = -180f..180f,
+                        onChange = { deg -> mutateControl(ctrlId) { it.copy(rotationDegrees = deg) } },
+                        onFinish = { flushPendingSaveNow() }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(0f, -90f, 90f, 180f).forEach { deg ->
+                            FilterChip(
+                                selected = abs(selectedControl.rotationDegrees - deg) < 1f,
+                                onClick = { mutateControl(ctrlId, immediateSave = true) { it.copy(rotationDegrees = deg) } },
+                                label = { Text("${deg.roundToInt()}°", fontSize = 11.sp) }
+                            )
+                        }
+                        OutlinedButton(onClick = {
+                            mutateControl(ctrlId, immediateSave = true) { cur ->
+                                cur.copy(
+                                    width = cur.height.coerceIn(0.05f, 0.75f),
+                                    height = cur.width.coerceIn(0.06f, 0.90f),
+                                    rotationDegrees = 0f
+                                )
+                            }
+                        }) {
+                            Text("Swap W ↔ H", fontSize = 11.sp)
+                        }
+                    }
+                    EditorSlider(
+                        label = "Opacity (${(selectedControl.opacity * 100).roundToInt()}%)",
+                        value = selectedControl.opacity,
+                        range = 0.25f..1.0f,
+                        onChange = { op -> mutateControl(ctrlId) { it.copy(opacity = op) } },
+                        onFinish = { flushPendingSaveNow() }
+                    )
+                    EditorSlider(
+                        label = "Corner Radius (${selectedControl.cornerRadiusDp.roundToInt()} dp)",
+                        value = selectedControl.cornerRadiusDp,
+                        range = 0f..64f,
+                        onChange = { cr -> mutateControl(ctrlId) { it.copy(cornerRadiusDp = cr) } },
+                        onFinish = { flushPendingSaveNow() }
+                    )
+                    EditorSlider(
+                        label = "Grid Spacing (${(draftLayout.gridSpacingNormalized * 100).roundToInt()}%)",
+                        value = draftLayout.gridSpacingNormalized,
+                        range = 0.01f..0.08f,
+                        onChange = { gs -> mutateDraft { it.copy(gridSpacingNormalized = gs) } },
+                        onFinish = { flushPendingSaveNow() }
+                    )
+
+                    Text("Accent Color", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        COLOR_SWATCHES.forEach { hex ->
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(hex))
+                                    .border(
+                                        width = if (selectedControl.accentColorHex == hex) 2.dp else 1.dp,
+                                        color = if (selectedControl.accentColorHex == hex) Color.White else DrivePadColors.BorderSubtle,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        mutateControl(ctrlId, immediateSave = true) { it.copy(accentColorHex = hex) }
+                                    }
+                            )
+                        }
+                    }
+
+                    if (selectedControl.type == ControlType.BUTTON) {
+                        Spacer(Modifier.height(10.dp))
+                        ButtonBindingPicker(
+                            selected = selectedControl.primaryButton,
+                            onSelected = { btn ->
+                                mutateControl(ctrlId, immediateSave = true) { cur ->
+                                    val autoLabel = if (cur.label == "BTN" || cur.label == cur.primaryButton?.displayName) {
+                                        btn.displayName.substringBefore(" /").take(12).uppercase()
+                                    } else {
+                                        cur.label
+                                    }
+                                    cur.copy(primaryButton = btn, label = autoLabel)
+                                }
+                            }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Toggle Switch Mode (Indicators / Lights / Cruise)", fontSize = 12.sp, color = DrivePadColors.TextSecondary)
+                            Switch(
+                                checked = selectedControl.toggleMode,
+                                onCheckedChange = { tm -> mutateControl(ctrlId, immediateSave = true) { it.copy(toggleMode = tm) } }
+                            )
+                        }
+                    }
+
+                    if (selectedControl.type == ControlType.STEERING_WHEEL) {
+                        Spacer(Modifier.height(10.dp))
+                        SteeringConfigEditor(
+                            control = selectedControl,
+                            onUpdate = { updated, immediate -> mutateControl(ctrlId, immediateSave = immediate) { updated } },
+                            onFinish = { flushPendingSaveNow() }
+                        )
+                    }
+
+                    if (selectedControl.type == ControlType.SLIDER || selectedControl.type == ControlType.TRIGGER) {
+                        Spacer(Modifier.height(8.dp))
+                        AxisBindingPicker(
+                            title = "Output Axis",
+                            selected = selectedControl.axisY ?: selectedControl.axisX,
+                            onSelected = { ax -> mutateControl(ctrlId, immediateSave = true) { it.copy(axisY = ax) } }
+                        )
+                    }
                 }
             }
         }
@@ -936,26 +966,30 @@ private fun EditorSliderWithNudge(
     }
 }
 
-private fun createDefaultControl(type: ControlType): ControlElement {
-    val id = "ctrl_${UUID.randomUUID().toString().take(6)}"
+private fun createDefaultControl(type: ControlType, existingCount: Int = 0): ControlElement {
+    val id = "ctrl_${UUID.randomUUID().toString().take(8)}"
+    val ox = ((existingCount % 3) - 1) * 0.08f
+    val oy = (((existingCount / 3) % 3) - 1) * 0.08f
+    val cx = (0.5f + ox).coerceIn(0.15f, 0.85f)
+    val cy = (0.5f + oy).coerceIn(0.18f, 0.82f)
     return when (type) {
         ControlType.BUTTON -> ControlElement(
-            id = id, type = type, label = "BTN", x = 0.5f, y = 0.5f, width = 0.11f, height = 0.14f,
+            id = id, type = type, label = "BTN", x = cx, y = cy, width = 0.11f, height = 0.14f,
             primaryButton = DrivePadButton.CUSTOM_1
         )
         ControlType.ANALOG_STICK -> ControlElement(
-            id = id, type = type, label = "STICK", x = 0.5f, y = 0.5f, width = 0.20f, height = 0.34f,
+            id = id, type = type, label = "STICK", x = cx, y = cy, width = 0.20f, height = 0.34f,
             cornerRadiusDp = 999f, axisX = DrivePadAxis.LEFT_STICK_X, axisY = DrivePadAxis.LEFT_STICK_Y
         )
         ControlType.DPAD -> ControlElement(
-            id = id, type = type, label = "D-PAD", x = 0.5f, y = 0.5f, width = 0.18f, height = 0.30f
+            id = id, type = type, label = "D-PAD", x = cx, y = cy, width = 0.18f, height = 0.30f
         )
         ControlType.SLIDER -> ControlElement(
-            id = id, type = type, label = "PEDAL", x = 0.5f, y = 0.5f, width = 0.10f, height = 0.50f,
+            id = id, type = type, label = "PEDAL", x = cx, y = cy, width = 0.10f, height = 0.50f,
             axisY = DrivePadAxis.ACCELERATOR
         )
         ControlType.TRIGGER -> ControlElement(
-            id = id, type = type, label = "TRIG", x = 0.5f, y = 0.5f, width = 0.14f, height = 0.16f,
+            id = id, type = type, label = "TRIG", x = cx, y = cy, width = 0.14f, height = 0.16f,
             axisY = DrivePadAxis.RIGHT_TRIGGER
         )
         ControlType.STEERING_WHEEL -> ControlElement(
@@ -963,7 +997,7 @@ private fun createDefaultControl(type: ControlType): ControlElement {
             cornerRadiusDp = 999f, axisX = DrivePadAxis.STEERING
         )
         ControlType.TOUCH_AREA -> ControlElement(
-            id = id, type = type, label = "TOUCHPAD", x = 0.5f, y = 0.5f, width = 0.26f, height = 0.36f,
+            id = id, type = type, label = "TOUCHPAD", x = cx, y = cy, width = 0.26f, height = 0.36f,
             axisX = DrivePadAxis.RIGHT_STICK_X, axisY = DrivePadAxis.RIGHT_STICK_Y
         )
     }

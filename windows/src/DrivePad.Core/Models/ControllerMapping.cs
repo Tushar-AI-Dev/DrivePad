@@ -98,6 +98,7 @@ public sealed class ControllerMappingProfile
     public bool TriggersAsMouseClicks { get; set; } = true;
     public bool AnalogPwmSteering { get; set; } = false;
     public bool ForwardExtraButtonsAsKeyboard { get; set; } = true;
+    public bool DesktopMouseMode { get; set; } = false;
 
     public static ControllerMappingProfile CreateEts2Default() => new()
     {
@@ -141,6 +142,29 @@ public sealed class ControllerMappingProfile
             new(DrivePadAxis.RightTrigger, HidTargetAxis.Dial)
         },
         ButtonRules = CreateForzaButtonRules()
+    };
+
+    public static ControllerMappingProfile CreateTouchpadMouse() => new()
+    {
+        Id = "touchpad_mouse",
+        Name = "Laptop Touchpad & Mouse",
+        Description = "Controls the Windows cursor directly from DrivePad Touchpad with tap/right-click & arrow keys (works even while ViGEmBus is active).",
+        DesktopMouseMode = true,
+        RightStickMouseLookEnabled = true,
+        RightStickMouseSensitivity = 15.0f,
+        RightStickDeadZone = 0.008f,
+        TriggersAsMouseClicks = true,
+        AnalogPwmSteering = false,
+        MouseSteeringEnabled = false,
+        ForwardExtraButtonsAsKeyboard = false,
+        AxisRules = new List<AxisMappingRule>
+        {
+            new(DrivePadAxis.RightStickX, HidTargetAxis.Rx, deadZone: 0.008f, sensitivity: 1.0f),
+            new(DrivePadAxis.RightStickY, HidTargetAxis.Ry, deadZone: 0.008f, sensitivity: 1.0f),
+            new(DrivePadAxis.LeftTrigger, HidTargetAxis.Z),
+            new(DrivePadAxis.RightTrigger, HidTargetAxis.Rz)
+        },
+        ButtonRules = CreateDefaultButtonRules()
     };
 
     public static ControllerMappingProfile CreateStandardGamepad() => new()
